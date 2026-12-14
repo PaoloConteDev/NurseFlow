@@ -2,7 +2,7 @@
 
 **14 dicembre 2026 · Europe/Rome**
 
-NurseFlow è il gestionale didattico del corso di laurea in Infermieristica. La copia di lavoro è `D:\Nurseflow`. Se usi Claude Code sullo stesso PC, apri questa cartella e parti da questo documento. Tutti i percorsi qui sotto sono relativi a quella cartella. La copia locale è priva di `.git`, quindi da qui non si ricavano cronologia, branch o remote. Il quadro deriva dai sorgenti, dalle migrazioni, dai registri locali e dalle verifiche eseguite il 14 dicembre.
+NurseFlow è il gestionale didattico del corso di laurea in Infermieristica. La copia di lavoro è `D:\Nurseflow`. Se usi Claude Code sullo stesso PC, apri questa cartella e parti da questo documento. Tutti i percorsi qui sotto sono relativi a quella cartella. Dal 14 dicembre 2026 il progetto è nel repository privato https://github.com/PaoloConteDev/NurseFlow (branch `main`). `outputs/`, `tmp/` e i file `.env` restano solo sul PC originale. Il quadro deriva dai sorgenti, dalle migrazioni, dai registri locali e dalle verifiche eseguite il 14 dicembre.
 
 ## Stato del progetto
 
