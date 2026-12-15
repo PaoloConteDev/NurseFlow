@@ -23,12 +23,12 @@ test("coppie: ricerca vuota mostra tutte le attive, storico soltanto su richiest
 });
 
 test("coppie: gli studenti singoli attivi si possono nascondere, lo storico resta", () => {
-  const senza = (ricerca, storico = false) => filtraCoppie(coppie, studenti, ricerca, storico, { mostraSingoli: false }).map((c) => c.id);
+  const senza = (ricerca, storico = false) => filtraCoppie(coppie, studenti, ricerca, storico, { mostra: "coppie" }).map((c) => c.id);
   assert.deepEqual(senza(""), ["c1"]);
   assert.deepEqual(senza("sara"), []);
   assert.deepEqual(senza("", true), ["c1", "c2", "c3"]);
-  assert.deepEqual(filtraCoppie([{ id: "c5", studente_1_id: "s1", studente_2_id: null, attiva: false }], studenti, "", true, { mostraSingoli: false }).length, 1);
-  assert.deepEqual(filtraCoppie([{ id: "g1", studente_1_id: "s1", studente_2_id: null, studenti_aggiuntivi_ids: ["s2"], attiva: true }], studenti, "", false, { mostraSingoli: false }).length, 1);
+  assert.deepEqual(filtraCoppie([{ id: "c5", studente_1_id: "s1", studente_2_id: null, attiva: false }], studenti, "", true, { mostra: "coppie" }).length, 1);
+  assert.deepEqual(filtraCoppie([{ id: "g1", studente_1_id: "s1", studente_2_id: null, studenti_aggiuntivi_ids: ["s2"], attiva: true }], studenti, "", false, { mostra: "coppie" }).length, 1);
 });
 
 test("coppie: filtri per anno e canale su coppie e studenti senza coppia", () => {
@@ -42,7 +42,12 @@ test("coppie: filtri per anno e canale su coppie e studenti senza coppia", () =>
   assert.deepEqual(con({ canale: "A" }), ["ab"]);
   // Anno e canale insieme devono appartenere allo stesso studente.
   assert.deepEqual(con({ corso: "1", canale: "B" }), ["singolo:c"]);
-  assert.deepEqual(con({ corso: "1", mostraSingoli: false }), ["ab"]);
+  assert.deepEqual(con({ corso: "1", mostra: "coppie" }), ["ab"]);
+  assert.deepEqual(con({ mostra: "singoli" }), ["singolo:c", "singolo:d"]);
+  assert.deepEqual(con({ mostra: "singoli", corso: "1", canale: "B" }), ["singolo:c"]);
+  assert.deepEqual(filtraCoppie(unita, anagrafica, "d", false, { mostra: "singoli" }).map((c) => c.id), ["singolo:d"]);
+  // Le vecchie coppie orfane terminate non sono studenti da sistemare.
+  assert.deepEqual(filtraCoppie([{ id: "x", studente_1_id: "a", studente_2_id: null, attiva: false }], anagrafica, "", true, { mostra: "singoli" }), []);
 });
 
 test("coppie: nome/cognome di qualunque componente, frammenti e maiuscole", () => {

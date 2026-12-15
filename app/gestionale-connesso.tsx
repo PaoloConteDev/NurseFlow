@@ -139,7 +139,7 @@ function Gestionale({ sessione }: { sessione: Session }) {
   const [chiusi, setChiusi] = useState(false);
   const [coppieStoriche, setCoppieStoriche] = useState(false);
   const [ricercaCoppie, setRicercaCoppie] = useState("");
-  const [mostraSingoli, setMostraSingoli] = useState(false);
+  const [mostraCoppie, setMostraCoppie] = useState<"tutti" | "coppie" | "singoli">("coppie");
   const [corsoCoppie, setCorsoCoppie] = useState("tutti");
   const [canaleCoppie, setCanaleCoppie] = useState("tutti");
   const [ricercaReparti, setRicercaReparti] = useState("");
@@ -162,7 +162,8 @@ function Gestionale({ sessione }: { sessione: Session }) {
   const datiUnita = { ...dati, coppie: unitaTirocinio(dati.coppie, dati.studenti) };
   const unitaAttive = datiUnita.coppie.filter((c) => c.attiva);
   const coppieAttive = unitaAttive.filter((c) => idsStudentiCoppia(c).length > 1);
-  const coppieVisibili = ordinaCoppiePerAnnoECanale(filtraCoppie(datiUnita.coppie, dati.studenti, ricercaCoppie, coppieStoriche, { mostraSingoli, corso: corsoCoppie, canale: canaleCoppie }), dati.studenti);
+  const coppieVisibili = ordinaCoppiePerAnnoECanale(filtraCoppie(datiUnita.coppie, dati.studenti, ricercaCoppie, coppieStoriche, { mostra: mostraCoppie, corso: corsoCoppie, canale: canaleCoppie }), dati.studenti);
+  const singoliVisibili = coppieVisibili.filter((c) => c.attiva && idsStudentiCoppia(c).length === 1).length;
   const liberi = studentiDisponibiliPerCoppia(dati.studenti, dati.coppie);
   const idsSingoli = new Set(unitaAttive.filter((c) => idsStudentiCoppia(c).length === 1).map((c) => c.studente_1_id));
   const singoli = studentiAttivi.filter((s) => idsSingoli.has(s.id));
@@ -337,20 +338,20 @@ function Gestionale({ sessione }: { sessione: Session }) {
         </Intestazione><Pannello>
           <p className="mb-4 text-sm text-muted-foreground">{puoScrivere ? "Gli studenti singoli vengono assegnati ai reparti da soli. Puoi abbinarli in coppie o gruppi e modificarli conservando lo storico." : "Consulta le coppie attive e lo storico delle coppie terminate."}</p>
           <div className="mb-4 flex flex-wrap gap-3">
+            <Scelta aria-label="Mostra coppie o studenti senza coppia" value={mostraCoppie} onChange={(e) => setMostraCoppie(e.target.value as typeof mostraCoppie)}><option value="coppie">Solo coppie</option><option value="singoli">Solo studenti senza coppia</option><option value="tutti">Coppie e studenti senza coppia</option></Scelta>
             <Scelta aria-label="Anno di corso delle coppie" value={corsoCoppie} onChange={(e) => setCorsoCoppie(e.target.value)}><option value="tutti">Tutti i corsi</option>{["1", "2", "3", "X"].map((a) => <option key={a} value={a}>{a === "X" ? "Fuori corso" : `${a}° anno`}</option>)}</Scelta>
             <Scelta aria-label="Canale delle coppie" value={canaleCoppie} onChange={(e) => setCanaleCoppie(e.target.value)}><option value="tutti">Tutti i canali</option><option value="A">Canale A</option><option value="B">Canale B</option></Scelta>
           </div>
-          <div className="mb-4 flex flex-wrap gap-x-6 gap-y-2">
+          {mostraCoppie !== "singoli" && <div className="mb-4 flex flex-wrap gap-x-6 gap-y-2">
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={coppieStoriche} onChange={(e) => setCoppieStoriche(e.target.checked)} />Mostra anche coppie terminate</label>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={mostraSingoli} onChange={(e) => setMostraSingoli(e.target.checked)} />Mostra anche gli studenti senza coppia</label>
-          </div>
-          <p role="status" className="mb-3 text-xs text-muted-foreground">{coppieVisibili.length} {mostraSingoli ? "coppie e studenti singoli" : "coppie"} nei risultati · ordinate per anno e canale</p>
+          </div>}
+          <p role="status" className="mb-3 text-xs text-muted-foreground">{[mostraCoppie !== "singoli" && `${coppieVisibili.length - singoliVisibili} coppie`, mostraCoppie !== "coppie" && `${singoliVisibili} studenti senza coppia`].filter(Boolean).join(" e ")} nei risultati · in ordine di anno e canale</p>
           {!!coppieVisibili.length && <div className="overflow-x-auto"><table className="tabella"><thead><tr>{["Studenti", "Corso", "Canale", "Stato", "Periodo", ...(puoScrivere ? [""] : [])].map((c, i) => <th key={i} scope="col">{c}</th>)}</tr></thead><tbody>{coppieVisibili.map((c) => {
             const membri = studentiDellaCoppia(c, dati.studenti);
             const anni = [...new Set(membri.map((s) => s.anno_corso))];
             return <tr key={c.id}><td className="font-medium">{membri.map((s) => <span key={s.id} className="block whitespace-nowrap">{nome(s)}</span>)}{membri.length === 1 && <span className="mt-1 inline-block rounded-md bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">Singolo</span>}</td><td className="whitespace-nowrap">{anni.length === 1 ? descriviCorso(anni[0]) : "Anni diversi"}</td><td><CanaliStudenti studenti={membri} /></td><td>{c.attiva ? "Attiva" : "Terminata"}</td><td className="whitespace-nowrap">{eUnitaVirtuale(c.id) ? "—" : `dal ${formattaData(c.data_creazione)}`}{c.data_fine ? ` al ${formattaData(c.data_fine)}` : ""}</td>{puoScrivere && <td className="whitespace-nowrap text-right">{eUnitaVirtuale(c.id) ? <Button variant="ghost" size="sm" disabled={busy} onClick={() => { setRicercaComponenti(""); setFormCoppia({ studentiIds: [c.studente_1_id] }); }}>Abbina</Button> : c.attiva && <><Button variant="ghost" size="sm" disabled={busy} onClick={() => { setRicercaComponenti(""); setFormCoppia({ id: c.id, studentiIds: idsStudentiCoppia(c) }); }}>Modifica</Button><Button variant="ghost" size="sm" disabled={busy} onClick={() => chiedi("Termina coppia", `${membri.length} studenti torneranno disponibili. Le assegnazioni precedenti resteranno collegate allo storico.`, async () => { await esegui(() => terminaCoppia(c.id, oggi), "Coppia terminata."); })}>Termina coppia</Button></>}</td>}</tr>;
           })}</tbody></table></div>}
-          {!coppieVisibili.length && <Vuoto>{datiUnita.coppie.length ? (mostraSingoli ? "Nessuna coppia e nessuno studente singolo corrispondono alla ricerca o ai filtri." : "Nessuna coppia corrisponde alla ricerca o ai filtri. Attiva «Mostra anche gli studenti senza coppia» per cercare tra i singoli.") : <>Non ci sono coppie. {puoScrivere && "Inserisci almeno uno studente attivo."}</>}</Vuoto>}
+          {!coppieVisibili.length && <Vuoto>{datiUnita.coppie.length ? (mostraCoppie === "singoli" ? "Nessuno studente senza coppia con questa ricerca e questi filtri." : mostraCoppie === "tutti" ? "Nessuna coppia e nessuno studente singolo corrispondono alla ricerca o ai filtri." : "Nessuna coppia corrisponde alla ricerca o ai filtri. Scegli «Solo studenti senza coppia» per cercare tra i singoli.") : <>Non ci sono coppie. {puoScrivere && "Inserisci almeno uno studente attivo."}</>}</Vuoto>}
         </Pannello></>}
         {sezione === "utenze" && amministratore && <Utenze />}
         {sezione === "log" && amministratore && <LogOperazioni />}
