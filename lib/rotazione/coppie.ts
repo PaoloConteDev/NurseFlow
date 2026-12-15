@@ -25,13 +25,25 @@ function normalizzaRicerca(testo: string): string {
   return testo.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’‘]/g, "'").toLowerCase().trim().replace(/\s+/g, " ");
 }
 
-/** Ricerca per nome/cognome di entrambi i componenti, anche nello storico. Con `soloSingoli` restano le unità con un solo studente. */
-export function filtraCoppie(coppie: CoppiaStudenti[], studenti: Studente[], ricerca: string, mostraTerminate = false, soloSingoli = false): CoppiaStudenti[] {
+export interface FiltriCoppie {
+  /** Se falso, nasconde le unità attive con un solo studente; quelle terminate dipendono dallo storico. */
+  mostraSingoli?: boolean;
+  corso?: string;
+  canale?: string;
+}
+
+/** Ricerca per nome/cognome dei componenti, anche nello storico. Anno e canale devono corrispondere in almeno uno studente dell'unità. */
+export function filtraCoppie(coppie: CoppiaStudenti[], studenti: Studente[], ricerca: string, mostraTerminate = false, { mostraSingoli = true, corso = "tutti", canale = "tutti" }: FiltriCoppie = {}): CoppiaStudenti[] {
   const termini = normalizzaRicerca(ricerca).split(" ").filter(Boolean);
+  const studentiPerId = new Map(studenti.map((s) => [s.id, s]));
   const nomi = new Map(studenti.map((s) => [s.id, normalizzaRicerca(`${s.cognome} ${s.nome}`)]));
   return coppie.filter((c) => {
     if (!c.attiva && !mostraTerminate) return false;
-    if (soloSingoli && idsStudentiCoppia(c).length !== 1) return false;
+    if (!mostraSingoli && c.attiva && idsStudentiCoppia(c).length === 1) return false;
+    if ((corso !== "tutti" || canale !== "tutti") && !idsStudentiCoppia(c).some((id) => {
+      const s = studentiPerId.get(id);
+      return s && (corso === "tutti" || s.anno_corso === corso) && (canale === "tutti" || s.gruppo === canale);
+    })) return false;
     const componenti = idsStudentiCoppia(c)
       .map((id) => nomi.get(id) ?? "");
     return termini.every((termine) => componenti.some((n) => n.includes(termine)));

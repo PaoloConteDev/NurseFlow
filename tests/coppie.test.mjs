@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { filtraCoppie, ordinaCoppiePerAnnoECanale } from "../lib/rotazione/coppie.ts";
+import { filtraCoppie, ordinaCoppiePerAnnoECanale, unitaTirocinio } from "../lib/rotazione/coppie.ts";
 
 const studenti = [
   { id: "s1", nome: "Luca", cognome: "Rossi", ctrl_status: 0 },
@@ -22,13 +22,27 @@ test("coppie: ricerca vuota mostra tutte le attive, storico soltanto su richiest
   assert.deepEqual(ids("", true), ["c1", "c2", "c3", "c4"]);
 });
 
-test("coppie: filtro solo orfane, combinabile con ricerca e storico", () => {
-  const orfane = (ricerca, storico = false) => filtraCoppie(coppie, studenti, ricerca, storico, true).map((c) => c.id);
-  assert.deepEqual(orfane(""), ["c4"]);
-  assert.deepEqual(orfane("sara"), ["c4"]);
-  assert.deepEqual(orfane("luca"), []);
-  assert.deepEqual(filtraCoppie([...coppie, { id: "c5", studente_1_id: "s1", studente_2_id: null, attiva: false }], studenti, "", true, true).map((c) => c.id), ["c4", "c5"]);
-  assert.deepEqual(filtraCoppie([{ id: "g1", studente_1_id: "s1", studente_2_id: null, studenti_aggiuntivi_ids: ["s2"], attiva: true }], studenti, "", false, true), []);
+test("coppie: gli studenti singoli attivi si possono nascondere, lo storico resta", () => {
+  const senza = (ricerca, storico = false) => filtraCoppie(coppie, studenti, ricerca, storico, { mostraSingoli: false }).map((c) => c.id);
+  assert.deepEqual(senza(""), ["c1"]);
+  assert.deepEqual(senza("sara"), []);
+  assert.deepEqual(senza("", true), ["c1", "c2", "c3"]);
+  assert.deepEqual(filtraCoppie([{ id: "c5", studente_1_id: "s1", studente_2_id: null, attiva: false }], studenti, "", true, { mostraSingoli: false }).length, 1);
+  assert.deepEqual(filtraCoppie([{ id: "g1", studente_1_id: "s1", studente_2_id: null, studenti_aggiuntivi_ids: ["s2"], attiva: true }], studenti, "", false, { mostraSingoli: false }).length, 1);
+});
+
+test("coppie: filtri per anno e canale su coppie e studenti senza coppia", () => {
+  const anagrafica = [["a", "1", "A"], ["b", "2", "B"], ["c", "1", "B"], ["d", "X", null]].map(([id, anno_corso, gruppo]) => ({ id, nome: id, cognome: "Test", anno_corso, gruppo, ctrl_status: 0 }));
+  const unita = unitaTirocinio([{ id: "ab", studente_1_id: "a", studente_2_id: "b", attiva: true }], anagrafica);
+  const con = (filtri) => filtraCoppie(unita, anagrafica, "", false, filtri).map((c) => c.id);
+  assert.deepEqual(con({}), ["ab", "singolo:c", "singolo:d"]);
+  assert.deepEqual(con({ corso: "1" }), ["ab", "singolo:c"]);
+  assert.deepEqual(con({ corso: "2" }), ["ab"]);
+  assert.deepEqual(con({ corso: "X" }), ["singolo:d"]);
+  assert.deepEqual(con({ canale: "A" }), ["ab"]);
+  // Anno e canale insieme devono appartenere allo stesso studente.
+  assert.deepEqual(con({ corso: "1", canale: "B" }), ["singolo:c"]);
+  assert.deepEqual(con({ corso: "1", mostraSingoli: false }), ["ab"]);
 });
 
 test("coppie: nome/cognome di qualunque componente, frammenti e maiuscole", () => {
