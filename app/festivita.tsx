@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { CalendarOff, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Intestazione, Pannello, pulsante, pulsanteSecondario } from "./interfaccia";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -58,20 +59,20 @@ export default function FestivitaAnagrafica() {
     catch (err) { setErrore(descriviErrore(err)); setDaEliminare(null); } finally { setBusy(false); }
   }
 
-  return <section className="rounded-xl border bg-white p-5 shadow-xs">
-    <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
-      <div><h2 className="font-semibold">Festività · {visibili.length} {visibili.length === 1 ? "voce" : "voci"}, {totaleGiorni} {totaleGiorni === 1 ? "giorno" : "giorni"}</h2><p className="mt-1 max-w-2xl text-sm text-muted-foreground">Giorni singoli o intervalli in cui non si svolgono lezioni. Nel calendario dei Corsi compaiono in grigio e non si possono assegnare lezioni. Le festività nazionali sono già incluse automaticamente: qui aggiungi chiusure e vacanze.</p></div>
-      <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={attesa || busy} onClick={() => void carica()}><RefreshCw size={16} />Ricarica</Button><Button disabled={busy || attesa} onClick={() => { setErroreForm(""); setForm({ data_inizio: "", data_fine: "", descrizione: "" }); }}><Plus size={16} />Nuova festività</Button></div>
-    </div>
+  return <section>
+    <Intestazione titolo="Festività" sottotitolo={`${visibili.length} ${visibili.length === 1 ? "voce" : "voci"}, ${totaleGiorni} ${totaleGiorni === 1 ? "giorno" : "giorni"} senza lezioni nell’anno ${anno}`}><Button variant="outline" className={pulsanteSecondario} disabled={attesa || busy} onClick={() => void carica()}><RefreshCw size={16} />Ricarica</Button><Button className={pulsante} disabled={busy || attesa} onClick={() => { setErroreForm(""); setForm({ data_inizio: "", data_fine: "", descrizione: "" }); }}><Plus size={16} />Nuova festività</Button></Intestazione>
+    <Pannello>
+    <p className="mb-5 max-w-3xl text-sm text-muted-foreground">Giorni singoli o intervalli in cui non si svolgono lezioni. Nel calendario dei Corsi compaiono in grigio e non si possono assegnare lezioni. Le festività nazionali sono già incluse automaticamente: qui aggiungi chiusure e vacanze.</p>
     <label className="mb-4 grid w-56 gap-2 text-sm font-medium">Anno accademico<select className="h-10 rounded-md border bg-white px-3 text-sm" value={anno} onChange={(e) => setAnno(e.target.value)}>{anni.map((a) => <option key={a}>{a}</option>)}</select></label>
     {avviso && <p role="status" className="mb-4 rounded-lg bg-cyan-50 p-4 text-sm text-cyan-900">{avviso}</p>}
     {errore && <p role="alert" className="mb-4 rounded-lg bg-red-50 p-4 text-sm text-red-800">{errore}</p>}
     {attesa ? <p role="status" className="py-6 text-sm">Caricamento festività…</p> : !visibili.length ? <p className="py-10 text-center text-sm text-muted-foreground"><CalendarOff className="mx-auto mb-3 text-slate-400" size={28} />Nessuna festività per {anno}.</p> :
-      <div className="divide-y">{visibili.map((f) => { const giorni = contaGiorni(f); return <div key={f.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+      <div className="divide-y divide-riga">{visibili.map((f) => { const giorni = contaGiorni(f); return <div key={f.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
         <div><p className="text-sm font-medium">{nomeFestivita(f)[0].toUpperCase() + nomeFestivita(f).slice(1)}</p><p className="mt-1 text-xs text-muted-foreground">{giorni === 1 ? `${giornoSettimana(f.data_inizio)} ${formatta(f.data_inizio)}` : `Dal ${giornoSettimana(f.data_inizio)} ${formatta(f.data_inizio)} al ${giornoSettimana(f.data_fine)} ${formatta(f.data_fine)} · ${giorni} giorni`}</p></div>
         <div className="flex gap-2"><Button variant="outline" size="sm" disabled={busy} onClick={() => { setErroreForm(""); setForm({ id: f.id, data_inizio: f.data_inizio, data_fine: f.data_fine, descrizione: f.descrizione }); }}><Pencil size={14} />Modifica</Button><Button variant="outline" size="sm" disabled={busy} onClick={() => setDaEliminare(f)}><Trash2 size={14} />Elimina</Button></div>
       </div>; })}</div>}
-    <div className="mt-6 border-t pt-5"><h3 className="text-sm font-semibold">Festività nazionali · automatiche</h3><p className="mt-1 text-xs text-muted-foreground">Calcolate per ogni anno, Pasquetta compresa. Bloccano le lezioni senza bisogno di inserirle.</p><ul className="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">{nazionali.map((f) => <li key={f.id} className="flex justify-between gap-3 border-b py-1.5"><span>{f.descrizione}</span><span className="whitespace-nowrap text-muted-foreground">{giornoSettimana(f.data_inizio)} {formatta(f.data_inizio)}</span></li>)}</ul></div>
+    <div className="mt-6 border-t border-riga pt-5"><h3 className="text-sm font-semibold">Festività nazionali · automatiche</h3><p className="mt-1 text-xs text-muted-foreground">Calcolate per ogni anno, Pasquetta compresa. Bloccano le lezioni senza bisogno di inserirle.</p><ul className="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">{nazionali.map((f) => <li key={f.id} className="flex justify-between gap-3 border-b border-riga py-1.5"><span>{f.descrizione}</span><span className="whitespace-nowrap text-muted-foreground">{giornoSettimana(f.data_inizio)} {formatta(f.data_inizio)}</span></li>)}</ul></div>
+    </Pannello>
     {form && <Dialog open onOpenChange={(aperta) => !aperta && !busy && setForm(null)}><DialogContent><DialogHeader><DialogTitle>{form.id ? "Modifica festività" : "Nuova festività"}</DialogTitle><DialogDescription>Per un giorno singolo lascia vuota la data di fine. Le date sono incluse.</DialogDescription></DialogHeader>
       <form className="grid gap-4" onSubmit={salva}>
         <div className="grid grid-cols-2 gap-3"><label className="grid gap-2 text-sm font-medium">Dal<Input type="date" required value={form.data_inizio} onChange={(e) => setForm({ ...form, data_inizio: e.target.value, data_fine: form.data_fine && form.data_fine < e.target.value ? "" : form.data_fine })} /></label><label className="grid gap-2 text-sm font-medium">Al (facoltativo)<Input type="date" min={form.data_inizio || undefined} value={form.data_fine} onChange={(e) => setForm({ ...form, data_fine: e.target.value })} /></label></div>

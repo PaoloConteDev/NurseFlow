@@ -1,14 +1,15 @@
 "use client";
 
-import { Fragment, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { Activity, BookOpen, Building2, CalendarDays, CalendarOff, ClipboardClock, FileCheck2, GraduationCap, Hospital, LayoutDashboard, LogOut, NotebookPen, Plus, RefreshCw, Users, UsersRound } from "lucide-react";
+import { BookOpen, CalendarDays, CalendarOff, ClipboardClock, FileCheck2, GraduationCap, Hospital, LayoutDashboard, LogOut, NotebookPen, Plus, RefreshCw, UserCog, Users, UsersRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { recuperaClientSupabase } from "@/lib/supabase";
 import { chiudiStudente, confermaRotazione, creaCoppia, creaPeriodo, descriviErrore, modificaCoppia, recuperaDatiGestionale, recuperaProfilo, salvaRepartiFrequentati, salvaReparto, salvaStudente, terminaCoppia } from "@/lib/dati-gestionale";
 import { aggiornaCorsiStudenti, calcolaAnnoCorsoDaImmatricolazione, calcolaAnnoAccademicoCorrente, contestoPeriodo, dataOggiRoma, generaRotazione, rivalidaProposte, studentiDellaCoppia, studentiDisponibiliPerCoppia } from "@/lib/rotazione/motore";
+import { BadgeCanale, Barra, Intestazione, Pannello, pulsante, pulsanteSecondario } from "./interfaccia";
 import PresenzeStudenti from "./presenze-studenti";
 import StampaRiassuntoStudenti from "./stampa-riassunto-studenti";
 import Utenze from "./utenze";
@@ -18,39 +19,48 @@ import FestivitaAnagrafica from "./festivita";
 import { Switch } from "@/components/ui/switch";
 import { puoAmministrare, puoModificare } from "@/lib/permessi";
 import { filtraCoppie, idsStudentiCoppia, ordinaCoppiePerAnnoECanale } from "@/lib/rotazione/coppie";
-import type { DatiGestionale, Profilo, PropostaAssegnazione, Reparto, Studente } from "@/lib/rotazione/types";
+import { elencaPresenze } from "@/lib/rotazione/presenze";
+import type { Assegnazione, DatiGestionale, Profilo, PropostaAssegnazione, Reparto, Studente } from "@/lib/rotazione/types";
 
 const vuoti: DatiGestionale = { studenti: [], coppie: [], reparti: [], periodi: [], assegnazioni: [], reparti_frequentati: [] };
 const sezioni = [
   { id: "dashboard", nome: "Panoramica", icona: LayoutDashboard },
   { id: "presenze", nome: "Planning", icona: CalendarDays },
-  { id: "studenti", nome: "Studenti", icona: Users },
   { id: "coppie", nome: "Coppie", icona: UsersRound },
   { id: "reparti", nome: "Reparti", icona: Hospital },
   { id: "rotazioni", nome: "Turnazioni", icona: NotebookPen },
-  { id: "utenze", nome: "Utenze", icona: Users },
-  { id: "log", nome: "Log", icona: ClipboardClock },
+  { id: "corsi", nome: "Corsi", icona: GraduationCap },
+  { id: "esami", nome: "Esami", icona: FileCheck2 },
+  { id: "studenti", nome: "Studenti", icona: Users },
   { id: "didattica", nome: "Didattica", icona: BookOpen },
   { id: "festivita", nome: "Festività", icona: CalendarOff },
+  { id: "utenze", nome: "Utenze", icona: UserCog },
+  { id: "log", nome: "Log", icona: ClipboardClock },
 ];
-const aree = [
-  { id: "corsi", nome: "Corsi", icona: BookOpen, sezione: "corsi", descrizione: "Calendario delle lezioni e piano di studi per anno accademico e canale." },
-  { id: "esami", nome: "Esami", icona: FileCheck2, sezione: "esami", descrizione: "Area dedicata agli appelli e alle prenotazioni degli esami." },
-  { id: "tirocinio", nome: "Tirocinio", icona: Hospital, sezione: "dashboard", descrizione: "Planning, coppie di studenti e turnazioni nei reparti." },
-  { id: "anagrafica", nome: "Anagrafica", icona: Users, sezione: "studenti", descrizione: "Studenti, reparti, didattica, festività, utenze e registro delle operazioni." },
+const gruppiMenu = [
+  { nome: "Tirocinio", voci: ["dashboard", "presenze", "coppie", "reparti", "rotazioni"] },
+  { nome: "Didattica", voci: ["corsi", "esami"] },
+  { nome: "Anagrafica", voci: ["studenti", "didattica", "festivita", "utenze", "log"] },
 ];
-const sezioniAnagrafica = ["studenti", "reparti", "didattica", "festivita", "utenze", "log"];
+/** Visibili soltanto agli amministratori, in qualunque gruppo del menu si trovino. */
+const sezioniAmministratore = ["studenti", "reparti", "didattica", "festivita", "utenze", "log"];
 const nome = (s?: Studente) => s ? `${s.cognome} ${s.nome}` : "Studente non disponibile";
 const formattaData = (d: string) => d.split("-").reverse().join("/");
+const descriviCorso = (anno: Studente["anno_corso"]) => anno === "X" ? "Fuori corso" : `${anno}° anno`;
 
 function Scelta({ children, ...props }: React.SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select {...props} className={`h-10 rounded-md border border-input bg-white px-3 text-sm shadow-xs ${props.className ?? ""}`}>{children}</select>;
+  return <select {...props} className={`h-10 rounded-md border border-input bg-white px-3 text-sm ${props.className ?? ""}`}>{children}</select>;
 }
 function Campo({ titolo, children }: { titolo: string; children: ReactNode }) {
   return <label className="grid gap-2 text-sm font-medium">{titolo}{children}</label>;
 }
-function Pannello({ children }: { children: ReactNode }) {
-  return <div className="rounded-xl border bg-white p-5 shadow-xs">{children}</div>;
+function CanaliStudenti({ studenti }: { studenti: Studente[] }) {
+  const canali = [...new Set(studenti.map((s) => s.gruppo).filter(Boolean))].sort();
+  return canali.length ? <span className="flex gap-1">{canali.map((c) => <BadgeCanale key={c} canale={c} />)}</span> : <BadgeCanale canale={null} />;
+}
+function Occupazione({ nome, occupati, capienza }: { nome: string; occupati: number; capienza: number | null }) {
+  const pieno = capienza !== null && occupati >= capienza;
+  return <><p className="flex items-baseline justify-between gap-3 text-[13px]"><span className="min-w-0 truncate font-medium">{nome}</span><span className={`whitespace-nowrap ${pieno ? "font-medium text-corallo-testo" : "text-muted-foreground"}`}>{occupati} / {capienza ?? "senza limite"}</span></p>{capienza !== null && <Barra quota={capienza ? occupati / capienza : 1} piena={pieno} className="mt-1.5 h-2" />}</>;
 }
 function Vuoto({ children }: { children: ReactNode }) {
   return <p className="py-10 text-center text-sm text-muted-foreground">{children}</p>;
@@ -99,11 +109,11 @@ function Accesso({ erroreConfigurazione }: { erroreConfigurazione: string }) {
     } catch (e) { setErrore(descriviErrore(e)); }
     finally { setAttesa(false); }
   }
-  return <main className="grid min-h-screen place-items-center bg-slate-100 p-5"><section className="w-full max-w-md rounded-2xl border bg-white p-8 shadow-sm">
-    <div className="mb-7 flex items-center gap-3"><div className="rounded-xl bg-cyan-100 p-3 text-cyan-800"><GraduationCap /></div><div><h1 className="text-xl font-bold">NurseFlow</h1><p className="text-sm text-muted-foreground">Corsi, esami e tirocini infermieristici</p></div></div>
+  return <main className="grid min-h-screen place-items-center bg-background p-5"><section className="w-full max-w-md rounded-2xl bg-white p-8">
+    <div className="mb-7 flex items-center gap-3"><div className="rounded-xl bg-primary p-3 text-white"><GraduationCap /></div><div><h1 className="text-xl font-bold">NurseFlow</h1><p className="text-sm text-muted-foreground">Corsi, esami e tirocini infermieristici</p></div></div>
     <h2 className="text-lg font-semibold">Accesso a NurseFlow</h2><p className="mb-6 mt-2 text-sm text-muted-foreground">Usa l’account assegnato dall’amministratore. Non è prevista una registrazione pubblica.</p>
     <form onSubmit={accedi} className="grid gap-4"><Campo titolo="Email"><Input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} /></Campo><Campo titolo="Password"><Input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></Campo>
-      {errore && <p role="alert" className="text-sm text-red-700">{errore}</p>}<Button disabled={attesa}>{attesa ? "Accesso in corso…" : "Accedi"}</Button>
+      {errore && <p role="alert" className="text-sm text-red-700">{errore}</p>}<Button className={pulsante} disabled={attesa}>{attesa ? "Accesso in corso…" : "Accedi"}</Button>
     </form><p className="mt-6 text-xs text-muted-foreground">I dati vengono letti e salvati nel database Supabase, senza dati dimostrativi.</p>
   </section></main>;
 }
@@ -116,8 +126,7 @@ function Gestionale({ sessione }: { sessione: Session }) {
   const [caricamento, setCaricamento] = useState(true);
   const [busy, setBusy] = useState(false);
   const [messaggio, setMessaggio] = useState<{ testo: string; errore: boolean } | null>(null);
-  const [sezione, setSezione] = useState("home");
-  const area = sezione === "home" ? "home" : sezione === "corsi" || sezione === "esami" ? sezione : sezioniAnagrafica.includes(sezione) ? "anagrafica" : "tirocinio";
+  const [sezione, setSezione] = useState("dashboard");
   const [dataCorrente, setDataCorrente] = useState(() => new Date());
   const annoCorrente = calcolaAnnoAccademicoCorrente(dataCorrente);
   const oggi = dataOggiRoma(dataCorrente);
@@ -147,10 +156,28 @@ function Gestionale({ sessione }: { sessione: Session }) {
   const [motivo, setMotivo] = useState("");
   const [conferma, setConferma] = useState<{ titolo: string; descrizione: string; azione: () => Promise<void> } | null>(null);
   const studentiAttivi = dati.studenti.filter((s) => s.ctrl_status === 0);
-  const correnti = studentiAttivi;
   const coppieAttive = dati.coppie.filter((c) => c.attiva);
   const coppieVisibili = ordinaCoppiePerAnnoECanale(filtraCoppie(dati.coppie, dati.studenti, ricercaCoppie, coppieStoriche, soloCoppieOrfane), dati.studenti);
   const liberi = studentiDisponibiliPerCoppia(dati.studenti, dati.coppie);
+  const coppieOrfane = coppieAttive.filter((c) => idsStudentiCoppia(c).length === 1).length;
+  const repartiAttivi = dati.reparti.filter((r) => r.attivo);
+  const turnazioniSalvate = dati.periodi.filter((p) => p.stato !== "bozza").length;
+  // Studenti distinti per reparto nei periodi confermati in corso oggi.
+  const studentiPerReparto = new Map<string, Set<string>>();
+  for (const { reparto, studente, stato } of elencaPresenze(dati, oggi)) if (stato === "in_corso") studentiPerReparto.set(reparto.id, (studentiPerReparto.get(reparto.id) ?? new Set()).add(studente.id));
+  const occupati = (repartoId: string) => studentiPerReparto.get(repartoId)?.size ?? 0;
+  const idsInReparto = new Set([...studentiPerReparto.values()].flatMap((ids) => [...ids]));
+  const attiviInReparto = studentiAttivi.filter((s) => idsInReparto.has(s.id)).length;
+  const repartiPieni = repartiAttivi.filter((r) => r.capienza_massima !== null && occupati(r.id) >= r.capienza_massima).length;
+  const ultimeAssegnazioni = (dati.assegnazioni as (Assegnazione & { creato_il?: string })[])
+    .map((a) => ({ ...a, periodo: dati.periodi.find((p) => p.id === a.periodo_rotazione_id), reparto: dati.reparti.find((r) => r.id === a.reparto_id) }))
+    .filter((a) => a.periodo && a.periodo.stato !== "bozza")
+    .sort((a, b) => (b.creato_il ?? "").localeCompare(a.creato_il ?? "") || b.periodo!.data_inizio.localeCompare(a.periodo!.data_inizio))
+    .slice(0, 8)
+    .map((a) => {
+      const coppia = dati.coppie.find((c) => c.id === a.coppia_id);
+      return { ...a, membri: coppia ? studentiDellaCoppia(coppia, dati.studenti) : dati.studenti.filter((s) => s.id === a.studente_id) };
+    });
   const coppiaInModifica = formCoppia?.id ? dati.coppie.find((c) => c.id === formCoppia.id) : null;
   const idsCoppiaInModifica = new Set(coppiaInModifica ? idsStudentiCoppia(coppiaInModifica) : []);
   const idsLiberi = new Set(liberi.map((s) => s.id));
@@ -183,7 +210,7 @@ function Gestionale({ sessione }: { sessione: Session }) {
 
   async function ricarica() {
     setBusy(true);
-    try { const p = await recuperaProfilo(sessione.user.id); setProfilo(p); if (!puoAmministrare(p) && sezioniAnagrafica.includes(sezione)) setSezione("home"); setFormStudente(null); setFormCoppia(null); setFormReparto(null); setFormPeriodo(null); setFormRepartiFrequentati(null); setForzatura(null); setConferma(null); setProposte([]); const d = await recuperaDatiGestionale(); setDati(d); setMessaggio(null); }
+    try { const p = await recuperaProfilo(sessione.user.id); setProfilo(p); if (!puoAmministrare(p) && sezioniAmministratore.includes(sezione)) setSezione("dashboard"); setFormStudente(null); setFormCoppia(null); setFormReparto(null); setFormPeriodo(null); setFormRepartiFrequentati(null); setForzatura(null); setConferma(null); setProposte([]); const d = await recuperaDatiGestionale(); setDati(d); setMessaggio(null); }
     catch (e) { setProfilo(null); setDati(vuoti); setDettaglio(null); setMessaggio({ testo: descriviErrore(e), errore: true }); }
     finally { setBusy(false); }
   }
@@ -253,73 +280,102 @@ function Gestionale({ sessione }: { sessione: Session }) {
     return dati.reparti.filter((reparto) => ids.has(reparto.id));
   }
   const filtri = <div className="mb-5 flex flex-wrap gap-3"><Input className="w-64" placeholder="Cerca nome o matricola" aria-label="Cerca studenti" value={ricerca} onChange={(e) => setRicerca(e.target.value)} /><Scelta aria-label="Anno di immatricolazione" value={filtroAnno} onChange={(e) => setFiltroAnno(e.target.value)}><option value="tutti">Tutte le immatricolazioni</option>{[...new Set([annoCorrente, ...dati.studenti.map((s) => s.anno_accademico)])].sort().reverse().map((a) => <option key={a}>{a}</option>)}</Scelta><Scelta aria-label="Anno di corso" value={filtroCorso} onChange={(e) => setFiltroCorso(e.target.value)}><option value="tutti">Tutti i corsi</option>{["1", "2", "3", "X"].map((a) => <option key={a} value={a}>{a === "X" ? "Fuori corso" : `${a}° anno`}</option>)}</Scelta><Scelta aria-label="Canale" value={filtroCanale} onChange={(e) => setFiltroCanale(e.target.value)}><option value="tutti">Tutti i canali</option><option value="A">Canale A</option><option value="B">Canale B</option></Scelta>{sezione === "studenti" && <Scelta aria-label="Numero di reparti pregressi" value={filtroRepartiPregressi} onChange={(e) => setFiltroRepartiPregressi(e.target.value)}><option value="tutti">Tutti i reparti pregressi</option>{numeriRepartiPregressi.map((numero) => <option key={numero} value={numero}>{numero === 0 ? "Nessun reparto pregresso" : numero === 1 ? "1 reparto pregresso" : `${numero} reparti pregressi`}</option>)}</Scelta>}</div>;
-  const tabellaStudenti = (studenti: Studente[]) => <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="border-b text-muted-foreground"><tr>{["Studente", "Matricola", "Anno di immatricolazione", "Corso / canale", "Reparti pregressi", "Stato", ...(amministratore ? [""] : [])].map((c, i) => <th key={i} className="px-3 py-3 font-medium">{c}</th>)}</tr></thead><tbody>{studenti.map((s) => <tr key={s.id} className="border-b last:border-0"><td className="px-3 py-3"><button className={"font-medium text-cyan-800 " + (s.ctrl_status === 1 ? "line-through" : "hover:underline")} onClick={() => setDettaglio(s)}>{nome(s)}</button></td><td className="px-3">{s.matricola || "—"}</td><td className="px-3">{s.anno_accademico}</td><td className="px-3">{s.anno_corso === "X" ? "Fuori corso" : `${s.anno_corso}° anno`} / {s.gruppo || "—"}</td><td className="px-3">{repartiPregressiStudente(s).length || "—"}</td><td className="px-3">{s.ctrl_status === 0 ? "Attivo" : "Chiuso"}</td>{amministratore && <td className="px-3"><Button variant="ghost" size="sm" disabled={busy} onClick={() => gestisciRepartiFrequentati(s)}>Reparti</Button><Button variant="ghost" size="sm" disabled={busy} onClick={() => setFormStudente({ ...s })}>Modifica</Button>{s.ctrl_status === 0 && <Button variant="ghost" size="sm" disabled={busy} onClick={() => chiedi("Chiudi studente", `Chiudere ${nome(s)}? Verrà escluso dalle operazioni future. La coppia attuale verrà terminata e gli altri componenti attivi resteranno insieme in una nuova coppia. Lo storico resta conservato.`, async () => { await esegui(() => chiudiStudente(s.id), "Studente chiuso; coppia aggiornata e storico conservato."); })}>Chiudi</Button>}</td>}</tr>)}</tbody></table>{!studenti.length && <Vuoto>Nessuno studente con questi filtri.</Vuoto>}</div>;
+  const tabellaStudenti = (studenti: Studente[]) => <div className="overflow-x-auto"><table className="tabella"><thead><tr>{["Studente", "Matricola", "Immatricolazione", "Corso", "Canale", "Reparti pregressi", "Stato", ...(amministratore ? [""] : [])].map((c, i) => <th key={i}>{c}</th>)}</tr></thead><tbody>{studenti.map((s) => <tr key={s.id}><td><button className={"whitespace-nowrap text-left font-medium text-cyan-800 " + (s.ctrl_status === 1 ? "line-through" : "hover:underline")} onClick={() => setDettaglio(s)}>{nome(s)}</button></td><td>{s.matricola || "—"}</td><td>{s.anno_accademico}</td><td className="whitespace-nowrap">{descriviCorso(s.anno_corso)}</td><td><BadgeCanale canale={s.gruppo} /></td><td>{repartiPregressiStudente(s).length || "—"}</td><td>{s.ctrl_status === 0 ? "Attivo" : "Chiuso"}</td>{amministratore && <td className="whitespace-nowrap text-right"><Button variant="ghost" size="sm" disabled={busy} onClick={() => gestisciRepartiFrequentati(s)}>Reparti</Button><Button variant="ghost" size="sm" disabled={busy} onClick={() => setFormStudente({ ...s })}>Modifica</Button>{s.ctrl_status === 0 && <Button variant="ghost" size="sm" disabled={busy} onClick={() => chiedi("Chiudi studente", `Chiudere ${nome(s)}? Verrà escluso dalle operazioni future. La coppia attuale verrà terminata e gli altri componenti attivi resteranno insieme in una nuova coppia. Lo storico resta conservato.`, async () => { await esegui(() => chiudiStudente(s.id), "Studente chiuso; coppia aggiornata e storico conservato."); })}>Chiudi</Button>}</td>}</tr>)}</tbody></table>{!studenti.length && <Vuoto>Nessuno studente con questi filtri.</Vuoto>}</div>;
 
   if (caricamento) return <div className="grid min-h-screen place-items-center">Caricamento dei dati da Supabase…</div>;
   if (!profilo) return <main className="mx-auto mt-16 max-w-xl p-5"><Pannello><h1 className="mb-3 text-lg font-semibold">Accesso non disponibile</h1><p role="alert" className="mb-5 text-sm text-red-700">{messaggio?.testo}</p><p className="mb-5 text-sm text-muted-foreground">{messaggio?.testo.includes("03_immatricolazione") ? "Esegui soltanto 03_immatricolazione_automatica.sql nel SQL Editor. Non occorre ricreare tabelle o utente; poi premi Riprova." : messaggio?.testo.includes("05_accesso_visualizzatori") ? "Chiedi all’amministratore di eseguire 05_accesso_visualizzatori.sql, poi premi Riprova." : "Chiedi all’amministratore di verificare il tuo profilo e la configurazione del database."}</p><div className="flex gap-3"><Button disabled={busy} onClick={ricarica}>Riprova</Button><Button variant="outline" onClick={esci}>Esci</Button></div></Pannello></main>;
-  return <div className="min-h-screen bg-background lg:flex">
-    <aside className="flex flex-col bg-sidebar text-sidebar-foreground lg:fixed lg:inset-y-0 lg:w-60 lg:overflow-y-auto"><button onClick={() => setSezione("home")} className="flex items-center gap-3 p-5 text-left" aria-label="NurseFlow · tutte le sezioni"><span className="grid size-9 place-items-center rounded-lg bg-white/15"><GraduationCap className="text-white" size={22} /></span><span><strong className="text-xl text-white">NurseFlow</strong><span className="block text-xs text-sidebar-foreground/80">Gestione didattica</span></span></button><nav aria-label="Menu principale" className="flex overflow-x-auto px-3 pb-4 lg:flex-col lg:gap-0.5">{aree.filter((a) => a.id !== "anagrafica" || amministratore).map(({ id, nome, icona: Icona, sezione: destinazione }) => <Fragment key={id}><button aria-current={area === id ? "page" : undefined} onClick={() => setSezione(destinazione)} className={`flex items-center gap-3 whitespace-nowrap rounded-lg px-4 py-3 text-sm ${area === id ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground" : "hover:bg-white/10"}`}><Icona size={18} />{nome}</button>{area === id && (id === "tirocinio" || id === "anagrafica") && <div className="mb-2 ml-7 hidden flex-col border-l border-sidebar-border pl-2 lg:flex">{sezioni.filter((s) => id === "anagrafica" ? sezioniAnagrafica.includes(s.id) : !sezioniAnagrafica.includes(s.id)).map((s) => <button key={s.id} aria-current={s.id === sezione ? "page" : undefined} onClick={() => setSezione(s.id)} className={`rounded-md px-3 py-2 text-left text-sm ${s.id === sezione ? "bg-white/15 font-medium text-white" : "hover:bg-white/10"}`}>{s.nome}</button>)}</div>}</Fragment>)}</nav><div className="mt-auto hidden border-t border-sidebar-border p-5 lg:block"><p className="mb-1 truncate text-sm text-white">{profilo.nome_completo || sessione.user.email}</p><p className="text-xs">{amministratore ? "Amministratore" : profilo.ruolo === "collaboratore" ? "Collaboratore" : "Visualizzatore · Sola lettura"} · {annoCorrente}</p></div></aside>
-    <div className="min-w-0 flex-1 lg:ml-60"><header className="flex flex-wrap items-center justify-between gap-3 border-b bg-white px-6 py-4"><span className="text-sm text-muted-foreground">Anno accademico corrente <strong className="text-foreground">{annoCorrente}</strong></span><div className="flex gap-2"><Button variant="ghost" size="sm" disabled={busy} onClick={ricarica}><RefreshCw size={16} />Ricarica</Button><Button variant="ghost" size="sm" disabled={busy} onClick={esci}><LogOut size={16} />Esci</Button></div></header>
-      <main className="mx-auto max-w-7xl p-5 md:px-8 md:py-6"><div className="mb-5"><p className="mb-1 text-xs font-semibold uppercase tracking-widest text-cyan-700">Gestione didattica</p><h1 className="text-2xl font-semibold tracking-tight">{sezione === "home" ? "Il tuo percorso, in un unico spazio" : aree.find((a) => a.id === area)?.nome}</h1><p className="mt-2 text-sm text-muted-foreground">Corsi, esami e tirocini del corso di laurea in Infermieristica. {!puoScrivere && "Sola lettura: ricerca, filtri, storico ed esportazione PDF disponibili."} {busy && "Operazione in corso…"}</p></div>
-        {messaggio && <div role={messaggio.errore ? "alert" : "status"} className={`mb-5 rounded-lg border p-4 text-sm ${messaggio.errore ? "border-red-200 bg-red-50 text-red-800" : "border-cyan-200 bg-cyan-50 text-cyan-900"}`}>{messaggio.testo}</div>}
-        {(area === "tirocinio" || (area === "anagrafica" && amministratore)) && <nav aria-label={`Sezioni ${area}`} className="mb-6 flex flex-wrap gap-2 lg:hidden">{sezioni.filter((s) => area === "anagrafica" ? sezioniAnagrafica.includes(s.id) : !sezioniAnagrafica.includes(s.id)).map((s) => <Button key={s.id} variant={s.id === sezione ? "default" : "outline"} aria-current={s.id === sezione ? "page" : undefined} onClick={() => setSezione(s.id)}>{s.nome}</Button>)}</nav>}
-        {sezione === "home" && <div className="grid gap-5 md:grid-cols-2">{aree.filter((a) => a.id !== "anagrafica" || amministratore).map(({ id, nome, icona: Icona, sezione: destinazione, descrizione }) => <button key={id} onClick={() => setSezione(destinazione)} className="group rounded-2xl border bg-white p-7 text-left shadow-xs transition hover:border-cyan-500 hover:shadow-md"><Icona className="mb-6 text-cyan-700" size={30} /><h2 className="text-xl font-semibold">{nome}</h2><p className="mt-2 text-sm leading-relaxed text-muted-foreground">{descrizione}</p><span className="mt-6 block text-sm font-medium text-cyan-800">{id === "anagrafica" ? "Apri · Solo amministratori" : "Apri sezione"} →</span></button>)}</div>}
-        {sezione === "corsi" && <Corsi amministratore={amministratore} puoScrivere={puoScrivere} />}
-        {sezione === "didattica" && amministratore && <Corsi amministratore={amministratore} puoScrivere={puoScrivere} catalogo />}
-        {sezione === "esami" && <Pannello><FileCheck2 className="mb-4 text-cyan-700" size={30} /><h2 className="text-xl font-semibold">Appelli e prenotazione esami</h2><p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">Questa area ospiterà il calendario degli appelli e le prenotazioni. Le funzionalità di prenotazione non sono ancora attive.</p></Pannello>}
-        {sezione === "dashboard" && <div className="grid gap-6"><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[{ titolo: "Studenti correnti", n: correnti.length, dettaglio: `${studentiAttivi.length} attivi complessivi`, icona: Users }, { titolo: "Coppie attive", n: coppieAttive.length, dettaglio: "Componenti e storico preservati", icona: UsersRound }, { titolo: "Reparti attivi", n: dati.reparti.filter((r) => r.attivo).length, dettaglio: "Capienza espressa in studenti", icona: Building2 }, { titolo: "Turnazioni salvate", n: dati.periodi.filter((p) => p.stato !== "bozza").length, dettaglio: `${dati.assegnazioni.length} assegnazioni complessive`, icona: Activity }].map(({ titolo, n, dettaglio, icona: Icona }) => <Pannello key={titolo}><div className="mb-4 flex justify-between text-muted-foreground"><span className="text-sm">{titolo}</span><Icona size={20} /></div><p className="text-3xl font-semibold">{n}</p><p className="mt-2 text-xs text-muted-foreground">{dettaglio}</p></Pannello>)}</div>
-          <Pannello><div className="mb-4 flex justify-between"><h2 className="font-semibold">Studenti senza coppia</h2><Button variant="outline" onClick={() => setSezione("coppie")}>{puoScrivere ? "Gestisci coppie" : "Vedi coppie"}</Button></div><p className="mb-3 text-sm text-muted-foreground">{liberi.length} studenti correnti senza coppia attiva. Non verranno assegnati automaticamente.</p>{tabellaStudenti(liberi)}</Pannello>
-          {amministratore && !dati.studenti.length && <Pannello><h2 className="mb-2 font-semibold">Il database è pronto: inizia dall’anagrafica</h2><p className="mb-4 text-sm text-muted-foreground">Inserisci gli studenti, crea le coppie e configura i reparti. Poi crea il periodo e genera l’anteprima della rotazione.</p><Button onClick={nuovoStudente}><Plus size={16} />Primo studente</Button></Pannello>}</div>}
+  return <div className="min-h-screen bg-background">
+    <aside className="flex flex-col bg-sidebar text-sidebar-foreground lg:fixed lg:inset-y-0 lg:w-60 lg:overflow-y-auto">
+      <button onClick={() => setSezione("dashboard")} className="flex items-center gap-3 p-4 text-left lg:p-5" aria-label="NurseFlow · vai alla Panoramica"><span className="grid size-8 place-items-center rounded-lg bg-white/15"><GraduationCap className="text-white" size={20} /></span><strong className="font-titoli text-lg font-bold text-white">NurseFlow</strong></button>
+      <nav aria-label="Menu principale" className="scrollbar-none flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-col lg:gap-5 lg:pb-5">{gruppiMenu.map((gruppo) => {
+        const voci = sezioni.filter((s) => gruppo.voci.includes(s.id) && (amministratore || !sezioniAmministratore.includes(s.id))).sort((a, b) => gruppo.voci.indexOf(a.id) - gruppo.voci.indexOf(b.id));
+        return !!voci.length && <div key={gruppo.nome} role="group" aria-label={gruppo.nome} className="flex gap-1 lg:flex-col lg:gap-0.5">
+          <p aria-hidden="true" className="hidden px-3 pb-1.5 text-[11px] font-medium uppercase tracking-widest opacity-70 lg:block">{gruppo.nome}</p>
+          {voci.map(({ id, nome, icona: Icona }) => <button key={id} aria-current={sezione === id ? "page" : undefined} onClick={() => setSezione(id)} className={`flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2.5 text-left text-sm ${sezione === id ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground" : "hover:bg-white/10"}`}><Icona size={18} />{nome}</button>)}
+        </div>;
+      })}</nav>
+      <div className="mx-3 mb-4 mt-auto hidden rounded-xl bg-white/10 p-3 lg:block"><p className="truncate text-sm font-medium text-white">{profilo.nome_completo || sessione.user.email}</p><p className="mt-0.5 text-xs">{amministratore ? "Amministratore" : profilo.ruolo === "collaboratore" ? "Collaboratore" : "Visualizzatore · Sola lettura"}</p></div>
+    </aside>
+    <div className="min-w-0 lg:ml-60"><header className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-5 pt-3 md:px-8"><p role="status" className="text-xs text-muted-foreground">{busy ? "Operazione in corso…" : !puoScrivere && "Sola lettura: ricerca, filtri, storico ed esportazione PDF disponibili."}</p><div className="ml-auto flex gap-1 text-muted-foreground"><Button variant="ghost" size="sm" disabled={busy} onClick={ricarica}><RefreshCw size={15} />Ricarica</Button><Button variant="ghost" size="sm" disabled={busy} onClick={esci}><LogOut size={15} />Esci</Button></div></header>
+      <main className="mx-auto max-w-7xl px-5 pb-10 pt-3 md:px-8">
+        {messaggio && <div role={messaggio.errore ? "alert" : "status"} className={`mb-5 rounded-xl p-4 text-sm ${messaggio.errore ? "bg-red-100 text-red-800" : "bg-accent text-cyan-900"}`}>{messaggio.testo}</div>}
+        {sezione === "corsi" && <Corsi key="corsi" amministratore={amministratore} puoScrivere={puoScrivere} />}
+        {sezione === "didattica" && amministratore && <Corsi key="didattica" amministratore={amministratore} puoScrivere={puoScrivere} catalogo />}
+        {sezione === "esami" && <><Intestazione titolo="Esami" sottotitolo="Appelli e prenotazioni" /><Pannello><FileCheck2 className="mb-4 text-cyan-700" size={30} /><h2 className="text-lg font-semibold">Appelli e prenotazione esami</h2><p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">Questa area ospiterà il calendario degli appelli e le prenotazioni. Le funzionalità di prenotazione non sono ancora attive.</p></Pannello></>}
+        {sezione === "dashboard" && <>
+          <Intestazione titolo="Panoramica tirocinio" sottotitolo={`Anno accademico ${annoCorrente} · ${turnazioniSalvate} ${turnazioniSalvate === 1 ? "turnazione salvata" : "turnazioni salvate"}`}><Button variant="outline" className={pulsanteSecondario} onClick={() => setSezione("presenze")}><CalendarDays size={16} />Apri Planning</Button><Button className={pulsante} onClick={() => setSezione("rotazioni")}><NotebookPen size={16} />{puoScrivere ? "Gestisci turnazioni" : "Vedi turnazioni"}</Button></Intestazione>
+          <div className="grid gap-4">
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">{[
+              { titolo: "Studenti attivi", n: studentiAttivi.length, dettaglio: `${attiviInReparto} in reparto oggi`, quota: studentiAttivi.length ? attiviInReparto / studentiAttivi.length : 0 },
+              { titolo: "Coppie attive", n: coppieAttive.length, dettaglio: `${coppieOrfane} ${coppieOrfane === 1 ? "coppia orfana" : "coppie orfane"}` },
+              { titolo: "Reparti attivi", n: repartiAttivi.length, dettaglio: `${repartiPieni} al completo oggi` },
+              { titolo: "Studenti senza coppia", n: liberi.length, dettaglio: liberi.length ? "Da abbinare prima della turnazione" : "Tutti gli studenti sono abbinati", anomalia: liberi.length > 0 },
+            ].map(({ titolo, n, dettaglio, quota, anomalia }) => <Pannello key={titolo}><p className="text-[13px] text-muted-foreground">{titolo}</p><p className={`mt-2 font-titoli text-3xl font-semibold ${anomalia ? "text-corallo-testo" : ""}`}>{n}</p>{quota !== undefined && <Barra quota={quota} className="mt-3 h-1.5" />}<p className={`mt-2 text-xs ${anomalia ? "text-corallo-testo" : "text-muted-foreground"}`}>{dettaglio}</p></Pannello>)}</div>
+            <div className="grid items-start gap-4 xl:grid-cols-[1.6fr_1fr]">
+              <Pannello><div className="mb-3 flex items-center justify-between gap-3"><h2 className="font-semibold">Ultime assegnazioni</h2><Button variant="ghost" size="sm" className="text-cyan-800" onClick={() => setSezione("presenze")}>Vedi tutte</Button></div>
+                {ultimeAssegnazioni.length ? <div className="overflow-x-auto"><table className="tabella"><thead><tr>{["Studenti", "Canale", "Reparto", "Periodo"].map((c) => <th key={c} scope="col">{c}</th>)}</tr></thead><tbody>{ultimeAssegnazioni.map(({ id, membri, reparto, periodo }) => <tr key={id}><td className="font-medium">{membri.map((s) => <button key={s.id} className="block whitespace-nowrap text-left text-cyan-800 hover:underline" onClick={() => setDettaglio(s)}>{nome(s)}</button>)}</td><td><CanaliStudenti studenti={membri} /></td><td>{reparto?.nome ?? "—"}</td><td className="whitespace-nowrap">{periodo ? <>{periodo.nome}<span className="block text-xs text-muted-foreground">{formattaData(periodo.data_inizio)}–{formattaData(periodo.data_fine)}</span></> : "—"}</td></tr>)}</tbody></table></div> : <Vuoto>Nessuna assegnazione confermata. Compariranno qui dopo la conferma di una turnazione.</Vuoto>}
+              </Pannello>
+              <Pannello><h2 className="font-semibold">Occupazione reparti</h2><p className="mb-4 mt-0.5 text-xs text-muted-foreground">Studenti nei periodi in corso oggi</p>
+                {repartiAttivi.length ? <ul className="grid max-h-[26rem] gap-4 overflow-y-auto pr-1">{repartiAttivi.map((r) => <li key={r.id}><Occupazione nome={r.nome} occupati={occupati(r.id)} capienza={r.capienza_massima} /></li>)}</ul> : <Vuoto>Nessun reparto attivo.</Vuoto>}
+              </Pannello>
+            </div>
+            <Pannello><div className="mb-3 flex flex-wrap items-start justify-between gap-3"><div><h2 className="font-semibold">Studenti senza coppia</h2><p className="mt-0.5 text-xs text-muted-foreground">{liberi.length} studenti attivi senza coppia. Non verranno assegnati automaticamente.</p></div><Button variant="outline" size="sm" className="bg-white shadow-none" onClick={() => setSezione("coppie")}>{puoScrivere ? "Gestisci coppie" : "Vedi coppie"}</Button></div>{tabellaStudenti(liberi)}</Pannello>
+            {amministratore && !dati.studenti.length && <Pannello><h2 className="mb-2 font-semibold">Il database è pronto: inizia dall’anagrafica</h2><p className="mb-4 text-sm text-muted-foreground">Inserisci gli studenti, crea le coppie e configura i reparti. Poi crea il periodo e genera l’anteprima della rotazione.</p><Button className={pulsante} onClick={nuovoStudente}><Plus size={16} />Primo studente</Button></Pannello>}
+          </div>
+        </>}
         {sezione === "presenze" && <PresenzeStudenti dati={dati} oggi={oggi} apriStudente={setDettaglio} apriRotazioni={() => setSezione("rotazioni")} />}
-        {sezione === "studenti" && amministratore && <Pannello><div className="mb-5 flex flex-wrap justify-between gap-3"><h2 className="font-semibold">Anagrafica · {visibili.length} studenti</h2><div className="flex flex-wrap gap-2"><StampaRiassuntoStudenti dati={dati} annoIniziale={filtroAnno} />{puoScrivere && <Button disabled={busy} onClick={nuovoStudente}><Plus size={16} />Nuovo studente</Button>}</div></div>{filtri}<label className="mb-4 flex items-center gap-2 text-sm"><input type="checkbox" checked={chiusi} onChange={(e) => setChiusi(e.target.checked)} />Includi studenti chiusi (solo storico)</label>{tabellaStudenti(visibili)}</Pannello>}
-        {sezione === "coppie" && <Pannello>
-          <div className="mb-5 flex justify-between"><h2 className="font-semibold">Coppie di studenti</h2>{puoScrivere && <Button disabled={liberi.length < 1 || busy} onClick={() => { setRicercaComponenti(""); setFormCoppia({ studentiIds: [] }); }}><Plus size={16} />Nuova coppia</Button>}</div>
-          <p className="mb-4 text-sm text-muted-foreground">{liberi.length} studenti attivi disponibili. {puoScrivere ? "Puoi creare coppie orfane, coppie di due studenti o gruppi con più componenti e modificarli conservando lo storico." : "Consulta le coppie attive e lo storico delle coppie terminate."}</p>
-          <Input type="search" className="mb-4 w-full sm:max-w-md" placeholder="Cerca nome o cognome di uno studente" aria-label="Cerca coppie per nome o cognome" value={ricercaCoppie} onChange={(e) => setRicercaCoppie(e.target.value)} />
-          <label className="mb-4 flex items-center gap-2 text-sm"><input type="checkbox" checked={coppieStoriche} onChange={(e) => setCoppieStoriche(e.target.checked)} />Mostra anche coppie terminate</label>
-          <label className="mb-4 flex items-center gap-2 text-sm"><input type="checkbox" checked={soloCoppieOrfane} onChange={(e) => setSoloCoppieOrfane(e.target.checked)} />Mostra solo coppie orfane (un solo studente)</label>
-          <p role="status" className="mb-3 text-sm text-muted-foreground">{coppieVisibili.length} coppie nei risultati · ordinate per anno e canale</p>
-          <div className="divide-y">{coppieVisibili.map((c) => {
+        {sezione === "studenti" && amministratore && <><Intestazione titolo="Studenti" sottotitolo={`${visibili.length} studenti nei filtri`}><StampaRiassuntoStudenti dati={dati} annoIniziale={filtroAnno} />{puoScrivere && <Button className={pulsante} disabled={busy} onClick={nuovoStudente}><Plus size={16} />Nuovo studente</Button>}</Intestazione><Pannello>{filtri}<label className="mb-4 flex items-center gap-2 text-sm"><input type="checkbox" checked={chiusi} onChange={(e) => setChiusi(e.target.checked)} />Includi studenti chiusi (solo storico)</label>{tabellaStudenti(visibili)}</Pannello></>}
+        {sezione === "coppie" && <><Intestazione titolo="Coppie" sottotitolo={`${liberi.length} studenti attivi disponibili per nuove coppie`}>
+          <Input type="search" className="h-11 w-full rounded-lg bg-white shadow-none sm:w-72" placeholder="Cerca nome o cognome" aria-label="Cerca coppie per nome o cognome" value={ricercaCoppie} onChange={(e) => setRicercaCoppie(e.target.value)} />
+          {puoScrivere && <Button className={pulsante} disabled={liberi.length < 1 || busy} onClick={() => { setRicercaComponenti(""); setFormCoppia({ studentiIds: [] }); }}><Plus size={16} />Nuova coppia</Button>}
+        </Intestazione><Pannello>
+          <p className="mb-4 text-sm text-muted-foreground">{puoScrivere ? "Puoi creare coppie orfane, coppie di due studenti o gruppi con più componenti e modificarli conservando lo storico." : "Consulta le coppie attive e lo storico delle coppie terminate."}</p>
+          <div className="mb-4 flex flex-wrap gap-x-6 gap-y-2">
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={coppieStoriche} onChange={(e) => setCoppieStoriche(e.target.checked)} />Mostra anche coppie terminate</label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={soloCoppieOrfane} onChange={(e) => setSoloCoppieOrfane(e.target.checked)} />Mostra solo coppie orfane (un solo studente)</label>
+          </div>
+          <p role="status" className="mb-3 text-xs text-muted-foreground">{coppieVisibili.length} coppie nei risultati · ordinate per anno e canale</p>
+          {!!coppieVisibili.length && <div className="overflow-x-auto"><table className="tabella"><thead><tr>{["Studenti", "Corso", "Canale", "Stato", "Periodo", ...(puoScrivere ? [""] : [])].map((c, i) => <th key={i} scope="col">{c}</th>)}</tr></thead><tbody>{coppieVisibili.map((c) => {
             const membri = studentiDellaCoppia(c, dati.studenti);
             const anni = [...new Set(membri.map((s) => s.anno_corso))];
-            const canali = [...new Set(membri.map((s) => s.gruppo).filter(Boolean))];
-            return <div key={c.id} className="flex flex-wrap items-center justify-between gap-3 py-4"><div><div className="flex flex-wrap items-center gap-2"><p className="font-medium">{membri.map(nome).join(" + ")}</p>{membri.length === 1 && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">Coppia orfana</span>}</div><p className="mt-1 text-xs text-muted-foreground">{anni.length === 1 ? (anni[0] === "X" ? "Fuori corso" : `${anni[0]}° anno`) : "Anni diversi"} · {canali.length === 1 ? `Canale ${canali[0]}` : canali.length ? "Canali diversi" : "Nessun canale"} · {c.attiva ? "Attiva" : "Terminata"} · dal {formattaData(c.data_creazione)}{c.data_fine ? ` al ${formattaData(c.data_fine)}` : ""}</p></div>{puoScrivere && c.attiva && <div className="flex gap-2"><Button variant="outline" size="sm" disabled={busy} onClick={() => { setRicercaComponenti(""); setFormCoppia({ id: c.id, studentiIds: idsStudentiCoppia(c) }); }}>Modifica</Button><Button variant="outline" size="sm" disabled={busy} onClick={() => chiedi("Termina coppia", `${membri.length} studenti torneranno disponibili. Le assegnazioni precedenti resteranno collegate allo storico.`, async () => { await esegui(() => terminaCoppia(c.id, oggi), "Coppia terminata."); })}>Termina coppia</Button></div>}</div>;
-          })}</div>
+            return <tr key={c.id}><td className="font-medium">{membri.map((s) => <span key={s.id} className="block whitespace-nowrap">{nome(s)}</span>)}{membri.length === 1 && <span className="mt-1 inline-block rounded-md bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">Coppia orfana</span>}</td><td className="whitespace-nowrap">{anni.length === 1 ? descriviCorso(anni[0]) : "Anni diversi"}</td><td><CanaliStudenti studenti={membri} /></td><td>{c.attiva ? "Attiva" : "Terminata"}</td><td className="whitespace-nowrap">dal {formattaData(c.data_creazione)}{c.data_fine ? ` al ${formattaData(c.data_fine)}` : ""}</td>{puoScrivere && <td className="whitespace-nowrap text-right">{c.attiva && <><Button variant="ghost" size="sm" disabled={busy} onClick={() => { setRicercaComponenti(""); setFormCoppia({ id: c.id, studentiIds: idsStudentiCoppia(c) }); }}>Modifica</Button><Button variant="ghost" size="sm" disabled={busy} onClick={() => chiedi("Termina coppia", `${membri.length} studenti torneranno disponibili. Le assegnazioni precedenti resteranno collegate allo storico.`, async () => { await esegui(() => terminaCoppia(c.id, oggi), "Coppia terminata."); })}>Termina coppia</Button></>}</td>}</tr>;
+          })}</tbody></table></div>}
           {!coppieVisibili.length && <Vuoto>{dati.coppie.length ? (soloCoppieOrfane ? "Nessuna coppia orfana corrisponde alla ricerca o ai filtri." : "Nessuna coppia corrisponde alla ricerca o al filtro sullo storico.") : <>Non ci sono coppie. {puoScrivere && "Inserisci almeno uno studente attivo."}</>}</Vuoto>}
-        </Pannello>}
+        </Pannello></>}
         {sezione === "utenze" && amministratore && <Utenze />}
         {sezione === "log" && amministratore && <LogOperazioni />}
         {sezione === "festivita" && amministratore && <FestivitaAnagrafica />}
         {sezione === "reparti" && amministratore && <>
-          <div className="mb-5 flex flex-wrap items-center gap-3">
-            <Input type="search" className="w-full sm:max-w-md" placeholder="Cerca per nome del reparto" aria-label="Cerca reparti per nome" value={ricercaReparti} onChange={(e) => setRicercaReparti(e.target.value)} />
+          <Intestazione titolo="Reparti" sottotitolo={<span role="status">{repartiVisibili.length} reparti trovati</span>}>
+            <Input type="search" className="h-11 w-full rounded-lg bg-white shadow-none sm:w-64" placeholder="Cerca per nome del reparto" aria-label="Cerca reparti per nome" value={ricercaReparti} onChange={(e) => setRicercaReparti(e.target.value)} />
+            {puoScrivere && <Button className={pulsante} disabled={busy} onClick={() => setFormReparto({ nome: "", anno_minimo_accesso: 1, capienza_massima: null, attivo: true, descrizione: "" })}><Plus size={16} />Nuovo reparto</Button>}
+          </Intestazione>
+          <div className="mb-5 flex flex-wrap items-center gap-4">
             <Scelta aria-label="Filtra reparti per anno minimo di accesso" value={filtroAnnoReparti} onChange={(e) => setFiltroAnnoReparti(e.target.value)}><option value="tutti">Tutti gli anni</option><option value="1">Dal 1° anno</option><option value="2">Dal 2° anno</option><option value="3">Dal 3° anno</option></Scelta>
             <label className="flex items-center gap-2 text-sm"><Switch checked={visualizzazionePerAnno} onCheckedChange={setVisualizzazionePerAnno} aria-label="Visualizzazione per anno" />Visualizzazione per anno</label>
-            {puoScrivere && <Button className="sm:ml-auto" disabled={busy} onClick={() => setFormReparto({ nome: "", anno_minimo_accesso: 1, capienza_massima: null, attivo: true, descrizione: "" })}><Plus size={16} />Nuovo reparto</Button>}
           </div>
-          <p role="status" className="mb-3 text-sm text-muted-foreground">{repartiVisibili.length} reparti trovati</p>
-          <div className={visualizzazionePerAnno ? "grid grid-cols-1 gap-5 lg:grid-cols-3" : "grid grid-cols-1 gap-4"}>
-            {(visualizzazionePerAnno ? [1, 2, 3] : [0]).map((anno) => <section key={anno} className="min-w-0 space-y-4" aria-label={anno ? "Accessibili dal " + anno + "° anno" : "Tutti i reparti"}>
-              {!!anno && <h2 className="rounded-lg bg-slate-100 p-3 font-semibold">Dal {anno}° anno <span className="text-sm font-normal text-muted-foreground">· {repartiVisibili.filter((r) => r.anno_minimo_accesso === anno).length}</span></h2>}
-              {repartiVisibili.filter((r) => !anno || r.anno_minimo_accesso === anno).map((r) => <Pannello key={r.id}>
-                <div className="mb-4 flex justify-between"><Building2 style={{ color: r.colore }} /><span className="text-xs text-muted-foreground">{r.attivo ? "Attivo" : "Non attivo"}</span></div>
-                <h3 className="text-lg font-semibold">{r.nome}</h3><p className="my-3 text-sm text-muted-foreground">Dal {r.anno_minimo_accesso}° anno · {r.capienza_massima === null ? "Capienza senza limite" : r.capienza_massima + " posti studenti"}</p>
-                {r.descrizione && <p className="mb-3 text-sm">{r.descrizione}</p>}
-                <p className="mb-4 text-xs text-muted-foreground">{dati.assegnazioni.filter((a) => a.reparto_id === r.id && dati.periodi.some((p) => p.id === a.periodo_rotazione_id && p.data_inizio <= oggi && p.data_fine >= oggi)).reduce((n, a) => n + (a.coppia_id ? idsStudentiCoppia(dati.coppie.find((c) => c.id === a.coppia_id)!).length : 1), 0)} studenti assegnati oggi</p>
-                {puoScrivere && <Button variant="outline" size="sm" disabled={busy} onClick={() => setFormReparto({ ...r })}>Modifica reparto</Button>}
+          <div className={visualizzazionePerAnno ? "grid grid-cols-1 items-start gap-5 lg:grid-cols-3" : ""}>
+            {(visualizzazionePerAnno ? [1, 2, 3] : [0]).map((anno) => <section key={anno} className={anno ? "grid min-w-0 gap-4" : "grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-3"} aria-label={anno ? "Accessibili dal " + anno + "° anno" : "Tutti i reparti"}>
+              {!!anno && <h2 className="px-1 font-semibold">Dal {anno}° anno <span className="text-sm font-normal text-muted-foreground">· {repartiVisibili.filter((r) => r.anno_minimo_accesso === anno).length}</span></h2>}
+              {repartiVisibili.filter((r) => !anno || r.anno_minimo_accesso === anno).map((r) => <Pannello key={r.id} className="flex flex-col">
+                <div className="mb-1 flex items-start justify-between gap-3"><h3 className="font-semibold">{r.nome}</h3><span className={`whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium ${r.attivo ? "bg-accent text-accent-foreground" : "bg-slate-100 text-slate-600"}`}>{r.attivo ? "Attivo" : "Non attivo"}</span></div>
+                <p className="mb-4 text-[13px] text-muted-foreground">Dal {r.anno_minimo_accesso}° anno · {r.capienza_massima === null ? "Capienza senza limite" : r.capienza_massima + " posti studenti"}</p>
+                {r.descrizione && <p className="mb-4 text-sm">{r.descrizione}</p>}
+                <div className="mt-auto"><Occupazione nome="Assegnati oggi" occupati={occupati(r.id)} capienza={r.capienza_massima} /></div>
+                {puoScrivere && <Button variant="outline" size="sm" className="mt-4 self-start bg-white shadow-none" disabled={busy} onClick={() => setFormReparto({ ...r })}>Modifica reparto</Button>}
               </Pannello>)}
               {!!anno && !repartiVisibili.some((r) => r.anno_minimo_accesso === anno) && <Vuoto>Nessun reparto con questi filtri.</Vuoto>}
             </section>)}
           </div>
           {!visualizzazionePerAnno && !repartiVisibili.length && <Vuoto>Nessun reparto con questi filtri.</Vuoto>}
         </>}
-        {sezione === "rotazioni" && <div className="grid gap-5"><Pannello><div className="mb-5 flex flex-wrap justify-between gap-3"><div><h2 className="font-semibold">Periodo di rotazione</h2><p className="mt-1 text-sm text-muted-foreground">{puoScrivere ? "Prima anteprima, poi conferma definitiva nel database." : "Consulta i periodi e le assegnazioni confermate."}</p></div>{puoScrivere && <Button disabled={busy} variant="outline" onClick={() => setFormPeriodo({ nome: "", data_inizio: oggi, data_fine: oggi, dividi_canali: false })}><Plus size={16} />Nuovo periodo</Button>}</div><Scelta aria-label="Periodo di rotazione" className="mb-4 w-full" value={periodoId} onChange={(e) => { setPeriodoId(e.target.value); setProposte([]); }}><option value="">Seleziona un periodo</option>{dati.periodi.map((p) => <option key={p.id} value={p.id}>{p.nome} · {formattaData(p.data_inizio)}–{formattaData(p.data_fine)} · {p.stato}{p.dividi_canali ? " · posti divisi A/B" : ""}</option>)}</Scelta>{periodo?.dividi_canali && <p className="mb-4 rounded-lg border border-cyan-200 bg-cyan-50 px-3 py-2 text-sm text-cyan-900">Posti divisi tra Canale A e Canale B: ogni reparto riserva metà della capienza a ciascun canale (per esempio 10 posti diventano 5 + 5; con un numero dispari il posto in più resta condiviso). I reparti senza limite non sono divisi.</p>}{puoScrivere && periodo?.stato === "bozza" && <>{filtri}<p className="mb-4 text-sm text-muted-foreground">{coppieSelezionate.length} unità attive con tutti i componenti nei filtri. Ogni unità occupa un posto per ciascun componente, anche quando gli studenti sono più di due. {liberi.filter((s) => visibili.some((v) => v.id === s.id)).length} studenti senza coppia esclusi. Cerca e filtri delimitano la generazione; i gruppi non vengono divisi.</p><Button disabled={busy || !coppieSelezionate.length} onClick={nuovaRotazione}>Genera anteprima</Button></>}{!puoScrivere && periodo?.stato === "bozza" && <p className="text-sm text-muted-foreground">Periodo in bozza: le assegnazioni non sono ancora confermate.</p>}</Pannello>
-          {puoScrivere && !!proposteValide.length && <Pannello><div className="mb-5 flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold">Anteprima non salvata</h2><div className="flex flex-wrap gap-2"><Button variant="outline" disabled={busy || !proposteValide.some((p) => p.reparto_id)} onClick={svuotaProposte}>Svuota tutto</Button><Button disabled={busy || !proposteValide.some((p) => p.reparto_id)} onClick={chiediSalvataggio}>Conferma e salva</Button></div></div><div className="divide-y">{proposteValide.map((p) => {
+        {sezione === "rotazioni" && <><Intestazione titolo="Turnazioni" sottotitolo={puoScrivere ? "Prima anteprima, poi conferma definitiva nel database." : "Consulta i periodi e le assegnazioni confermate."}>{puoScrivere && <Button className={pulsante} disabled={busy} onClick={() => setFormPeriodo({ nome: "", data_inizio: oggi, data_fine: oggi, dividi_canali: false })}><Plus size={16} />Nuovo periodo</Button>}</Intestazione><div className="grid gap-4"><Pannello><h2 className="mb-3 font-semibold">Periodo di rotazione</h2><Scelta aria-label="Periodo di rotazione" className="mb-4 w-full" value={periodoId} onChange={(e) => { setPeriodoId(e.target.value); setProposte([]); }}><option value="">Seleziona un periodo</option>{dati.periodi.map((p) => <option key={p.id} value={p.id}>{p.nome} · {formattaData(p.data_inizio)}–{formattaData(p.data_fine)} · {p.stato}{p.dividi_canali ? " · posti divisi A/B" : ""}</option>)}</Scelta>{periodo?.dividi_canali && <p className="mb-4 rounded-lg bg-cyan-50 px-3 py-2 text-sm text-cyan-900">Posti divisi tra Canale A e Canale B: ogni reparto riserva metà della capienza a ciascun canale (per esempio 10 posti diventano 5 + 5; con un numero dispari il posto in più resta condiviso). I reparti senza limite non sono divisi.</p>}{puoScrivere && periodo?.stato === "bozza" && <>{filtri}<p className="mb-4 text-sm text-muted-foreground">{coppieSelezionate.length} unità attive con tutti i componenti nei filtri. Ogni unità occupa un posto per ciascun componente, anche quando gli studenti sono più di due. {liberi.filter((s) => visibili.some((v) => v.id === s.id)).length} studenti senza coppia esclusi. Cerca e filtri delimitano la generazione; i gruppi non vengono divisi.</p><Button disabled={busy || !coppieSelezionate.length} onClick={nuovaRotazione}>Genera anteprima</Button></>}{!puoScrivere && periodo?.stato === "bozza" && <p className="text-sm text-muted-foreground">Periodo in bozza: le assegnazioni non sono ancora confermate.</p>}</Pannello>
+          {puoScrivere && !!proposteValide.length && <Pannello><div className="mb-5 flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold">Anteprima non salvata</h2><div className="flex flex-wrap gap-2"><Button variant="outline" disabled={busy || !proposteValide.some((p) => p.reparto_id)} onClick={svuotaProposte}>Svuota tutto</Button><Button disabled={busy || !proposteValide.some((p) => p.reparto_id)} onClick={chiediSalvataggio}>Conferma e salva</Button></div></div><div className="divide-y divide-riga">{proposteValide.map((p) => {
             const repartoGiaFrequentato = p.avvisi.some((avviso) => avviso.toLocaleLowerCase("it").includes("già frequentato"));
             const avvisiVisibili = p.avvisi.filter((avviso) => !avviso.toLocaleLowerCase("it").includes("già frequentato") && avviso !== "Nessun reparto assegnato");
             return <div key={p.coppia_id} className="grid items-center gap-3 py-4 md:grid-cols-2"><div><p className="text-sm font-medium">{studentiDellaCoppia(dati.coppie.find((c) => c.id === p.coppia_id)!, dati.studenti).map(nome).join(" + ")}</p>{p.reparto_id && !repartoGiaFrequentato && <p className={`mt-1 text-xs ${avvisiVisibili.length ? "text-amber-800" : "text-emerald-700"}`}>{avvisiVisibili.length ? `${p.forzatura_regole ? "Forzatura confermata: " : "Attenzione: "}${avvisiVisibili.join(", ")}` : "Regole rispettate"}</p>}</div><Scelta aria-label="Reparto assegnato alla coppia" aria-description={repartoGiaFrequentato ? "Reparto già frequentato da almeno uno studente" : undefined} className={repartoGiaFrequentato ? "ring-2 ring-amber-300 text-amber-950" : ""} style={repartoGiaFrequentato ? { backgroundColor: "#fef3c7", borderColor: "#f59e0b" } : undefined} value={p.reparto_id ?? ""} disabled={busy} onChange={(e) => modificaProposta(p.coppia_id, e.target.value)}><option value="">Non assegnata</option>{dati.reparti.map((r) => <option key={r.id} value={r.id}>{r.nome} · {r.capienza_massima === null ? "senza limite" : `${r.capienza_massima} posti`}{!r.attivo ? " · non attivo" : ""}</option>)}</Scelta></div>;
           })}</div></Pannello>}
-          {periodo && periodo.stato !== "bozza" && <Pannello><h2 className="mb-4 font-semibold">Assegnazioni confermate · {periodo.nome}</h2><div className="divide-y">{dati.assegnazioni.filter((a) => a.periodo_rotazione_id === periodo.id).map((a) => <div key={a.id} className="py-4"><p className="text-sm font-medium">{a.coppia_id ? studentiDellaCoppia(dati.coppie.find((c) => c.id === a.coppia_id)!, dati.studenti).map(nome).join(" + ") : nome(dati.studenti.find((s) => s.id === a.studente_id))} → {dati.reparti.find((r) => r.id === a.reparto_id)?.nome}</p><p className="mt-1 text-xs text-muted-foreground">{a.tipo_assegnazione}{a.forzatura_regole ? ` · Forzatura: ${a.motivo_forzatura}` : ""}</p></div>)}</div></Pannello>}</div>}
+          {periodo && periodo.stato !== "bozza" && <Pannello><h2 className="mb-4 font-semibold">Assegnazioni confermate · {periodo.nome}</h2><div className="overflow-x-auto"><table className="tabella"><thead><tr>{["Studenti", "Canale", "Reparto", "Assegnazione"].map((c) => <th key={c} scope="col">{c}</th>)}</tr></thead><tbody>{dati.assegnazioni.filter((a) => a.periodo_rotazione_id === periodo.id).map((a) => { const membri = a.coppia_id ? studentiDellaCoppia(dati.coppie.find((c) => c.id === a.coppia_id)!, dati.studenti) : dati.studenti.filter((s) => s.id === a.studente_id); return <tr key={a.id}><td className="font-medium">{membri.length ? membri.map((s) => <span key={s.id} className="block whitespace-nowrap">{nome(s)}</span>) : nome()}</td><td><CanaliStudenti studenti={membri} /></td><td>{dati.reparti.find((r) => r.id === a.reparto_id)?.nome}</td><td>{a.tipo_assegnazione}{a.forzatura_regole ? ` · Forzatura: ${a.motivo_forzatura}` : ""}</td></tr>; })}</tbody></table></div></Pannello>}</div></>}
       </main>
     </div>
 

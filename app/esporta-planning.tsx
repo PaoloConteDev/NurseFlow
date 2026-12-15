@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Download, FileDown } from "lucide-react";
+import { pulsante } from "./interfaccia";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { calcolaAnnoAccademicoCorrente } from "@/lib/rotazione/motore";
@@ -44,7 +45,7 @@ export default function EsportaPlanning({ dati, filtri }: { dati: DatiGestionale
     } finally { setBusy(false); }
   }
   return <>
-    <Button variant="outline" onClick={() => { setAperto(true); setModalita("vista"); setAnno(calcolaAnnoAccademicoCorrente()); setErrore(""); setEsito(""); }}><FileDown size={16} />Esporta PDF</Button>
+    <Button className={pulsante} onClick={() => { setAperto(true); setModalita("vista"); setAnno(calcolaAnnoAccademicoCorrente()); setErrore(""); setEsito(""); }}><FileDown size={16} />Esporta PDF</Button>
     <Dialog open={aperto} onOpenChange={(v) => !busy && setAperto(v)}><DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"><DialogHeader><DialogTitle>Esporta Planning in PDF</DialogTitle><DialogDescription>Scegli la vista filtrata oppure il riepilogo completo per anno accademico. Il PDF viene generato sul tuo dispositivo.</DialogDescription></DialogHeader>
       <fieldset className="grid gap-3" disabled={busy}><legend className="mb-2 text-sm font-medium">Contenuto del report</legend>
         <label className={`flex cursor-pointer items-start gap-3 rounded-lg border p-4 ${modalita === "vista" ? "border-cyan-700 bg-cyan-50/50" : ""}`}><input className="mt-1" type="radio" name="modalita-pdf" value="vista" checked={modalita === "vista"} onChange={() => { setModalita("vista"); setEsito(""); }} /><span><strong className="text-sm">Vista attuale</strong><span className="mt-1 block text-sm text-muted-foreground">Le stesse assegnazioni del Planning, con tutti i filtri applicati.</span></span></label>

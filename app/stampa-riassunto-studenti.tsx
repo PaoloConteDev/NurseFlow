@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Download, Printer } from "lucide-react";
+import { pulsanteSecondario } from "./interfaccia";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { anniImmatricolazioneRiassunto, creaRiassuntoStudenti } from "@/lib/rotazione/riassunto-studenti";
@@ -39,7 +40,7 @@ export default function StampaRiassuntoStudenti({ dati, annoIniziale }: { dati: 
     } finally { setBusy(false); }
   }
   return <>
-    <Button variant="outline" onClick={() => {
+    <Button variant="outline" className={pulsanteSecondario} onClick={() => {
       seleziona(anni.includes(annoIniziale) ? [annoIniziale] : anni);
       setIncludiChiusi(false); setAperto(true);
     }}><Printer size={16} />Stampa riassunto</Button>
