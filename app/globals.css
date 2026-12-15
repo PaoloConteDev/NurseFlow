@@ -48,6 +48,10 @@
   --chart-5: #00576a;
   --riga: #eceff3;
   --corallo-testo: #c8321f;
+  --canale-a: #ed7d31;
+  --canale-a-testo: #1f1f1f;
+  --canale-b: #4472c4;
+  --canale-b-testo: #ffffff;
   --radius: 0.75rem;
   --sidebar: #007a93;
   --sidebar-foreground: #e6f4f7;
@@ -117,6 +121,10 @@
   --color-ring: var(--ring);
   --color-riga: var(--riga);
   --color-corallo-testo: var(--corallo-testo);
+  --color-canale-a: var(--canale-a);
+  --color-canale-a-testo: var(--canale-a-testo);
+  --color-canale-b: var(--canale-b);
+  --color-canale-b-testo: var(--canale-b-testo);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);

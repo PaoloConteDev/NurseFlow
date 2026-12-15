@@ -18,7 +18,7 @@ export function Pannello({ children, className = "" }: { children: ReactNode; cl
 
 export function BadgeCanale({ canale }: { canale: Gruppo | undefined }) {
   if (!canale) return <span className="text-muted-foreground">—</span>;
-  return <span aria-label={`Canale ${canale}`} className={`inline-block rounded-md px-2 py-0.5 text-xs font-semibold ${canale === "A" ? "bg-accent text-accent-foreground" : "bg-red-100 text-red-700"}`}>{canale}</span>;
+  return <span aria-label={`Canale ${canale}`} className={`inline-block rounded-md px-2 py-0.5 text-xs font-semibold ${canale === "A" ? "bg-canale-a text-canale-a-testo" : "bg-canale-b text-canale-b-testo"}`}>{canale}</span>;
 }
 
 /** Barra decorativa: il valore è sempre riportato anche nel testo accanto. */
