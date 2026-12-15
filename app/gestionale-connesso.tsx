@@ -11,6 +11,7 @@ import { chiudiStudente, confermaRotazione, creaCoppia, creaPeriodo, descriviErr
 import { aggiornaCorsiStudenti, calcolaAnnoCorsoDaImmatricolazione, calcolaAnnoAccademicoCorrente, contestoPeriodo, dataOggiRoma, generaRotazione, rivalidaProposte, studentiDellaCoppia, studentiDisponibiliPerCoppia } from "@/lib/rotazione/motore";
 import { BadgeCanale, Barra, Intestazione, Pannello, pulsante, pulsanteSecondario } from "./interfaccia";
 import PresenzeStudenti from "./presenze-studenti";
+import ReportCoppie from "./report-coppie";
 import StampaRiassuntoStudenti from "./stampa-riassunto-studenti";
 import Utenze from "./utenze";
 import Corsi from "./corsi";
@@ -334,6 +335,7 @@ function Gestionale({ sessione }: { sessione: Session }) {
         {sezione === "studenti" && amministratore && <><Intestazione titolo="Studenti" sottotitolo={`${visibili.length} studenti nei filtri`}><StampaRiassuntoStudenti dati={dati} annoIniziale={filtroAnno} />{puoScrivere && <Button className={pulsante} disabled={busy} onClick={nuovoStudente}><Plus size={16} />Nuovo studente</Button>}</Intestazione><Pannello>{filtri}<label className="mb-4 flex items-center gap-2 text-sm"><input type="checkbox" checked={chiusi} onChange={(e) => setChiusi(e.target.checked)} />Includi studenti chiusi (solo storico)</label>{tabellaStudenti(visibili)}</Pannello></>}
         {sezione === "coppie" && <><Intestazione titolo="Coppie" sottotitolo={`${coppieAttive.length} coppie attive · ${singoli.length} studenti singoli`}>
           <Input type="search" className="h-11 w-full rounded-lg bg-white shadow-none sm:w-72" placeholder="Cerca nome o cognome" aria-label="Cerca coppie per nome o cognome" value={ricercaCoppie} onChange={(e) => setRicercaCoppie(e.target.value)} />
+          <ReportCoppie dati={dati} />
           {puoScrivere && <Button className={pulsante} disabled={liberi.length < 1 || busy} onClick={() => { setRicercaComponenti(""); setFormCoppia({ studentiIds: [] }); }}><Plus size={16} />Nuova coppia</Button>}
         </Intestazione><Pannello>
           <p className="mb-4 text-sm text-muted-foreground">{puoScrivere ? "Gli studenti singoli vengono assegnati ai reparti da soli. Puoi abbinarli in coppie o gruppi e modificarli conservando lo storico." : "Consulta le coppie attive e lo storico delle coppie terminate."}</p>
