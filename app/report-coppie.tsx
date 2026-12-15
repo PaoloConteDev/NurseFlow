@@ -52,8 +52,8 @@ export default function ReportCoppie({ dati }: { dati: DatiGestionale }) {
           <div className="grid max-h-[45vh] gap-5 overflow-y-auto pr-1">
             {report.anni.map((anno) => <section key={anno.corso}>
               <h3 className="font-semibold">{anno.etichetta}</h3>
-              {!!anno.coppie.length && <><h4 className="mt-2 text-xs font-medium text-muted-foreground">Coppie e gruppi ({anno.coppie.length})</h4><ol className="grid gap-x-6 md:grid-cols-2">{anno.coppie.map((c) => <li key={c.id} className="border-b border-riga py-2 text-sm">{c.componenti.map((s) => <Componente key={s.id} studente={s} />)}{c.canaliDiversi && <span className="text-xs text-amber-800">Componenti di canali diversi</span>}</li>)}</ol></>}
-              {!!anno.singoli.length && <><h4 className="mt-2 text-xs font-medium text-muted-foreground">Studenti senza coppia ({anno.singoli.length})</h4><ul className="grid gap-x-6 md:grid-cols-2">{anno.singoli.map((s) => <li key={s.id} className="border-b border-riga py-2 text-sm"><Componente studente={s} /></li>)}</ul></>}
+              {!!anno.coppie.length && <><h4 className="mt-2 text-xs font-medium text-muted-foreground">Coppie e gruppi ({anno.coppie.length})</h4><ol className="grid gap-x-6 sm:grid-cols-2">{anno.coppie.map((c) => <li key={c.id} className="border-b border-riga py-2 text-sm">{c.componenti.map((s) => <Componente key={s.id} studente={s} />)}{c.canaliDiversi && <span className="text-xs text-amber-800">Componenti di canali diversi</span>}</li>)}</ol></>}
+              {!!anno.singoli.length && <><h4 className="mt-2 text-xs font-medium text-muted-foreground">Studenti senza coppia ({anno.singoli.length})</h4><ul className="grid gap-x-6 sm:grid-cols-2">{anno.singoli.map((s) => <li key={s.id} className="border-b border-riga py-2 text-sm"><Componente studente={s} /></li>)}</ul></>}
             </section>)}
             {!report.anni.length && <p className="text-sm text-muted-foreground">Nessuno studente attivo con questi filtri.</p>}
           </div>

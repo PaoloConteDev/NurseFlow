@@ -24,7 +24,7 @@ test("report coppie: coppie attive e studenti senza coppia del canale, per anno"
   assert.deepEqual(r.anni[0].coppie[0].componenti.map((s) => s.nominativo), ["Alberti Anna", "Zanetti Anna"]);
   assert.deepEqual([r.coppie, r.singoli, r.studenti, r.senzaCanale], [2, 2, 5, 1]);
   assert.equal(r.anni[1].singoli[0].matricola, "—");
-  assert.equal(r.nomeFile, "NurseFlow-Coppie-Canale-A-2026-12-16.pdf");
+  assert.equal(r.nomeFile, "NurseFlow-Coppie-Canale-A-2026-12-16-ore-00-30.pdf");
   assert.deepEqual({ coppie, studenti }, prima);
 });
 

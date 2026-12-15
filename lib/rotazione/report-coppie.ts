@@ -75,6 +75,6 @@ export function creaReportCoppie(coppie: CoppiaStudenti[], studenti: Studente[],
     studenti: idsCanale.size,
     senzaCanale: studenti.filter((s) => s.ctrl_status === 0 && !s.gruppo && (corso === "tutti" || s.anno_corso === corso)).length,
     generatoIl: new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(generato),
-    nomeFile: `NurseFlow-Coppie-Canale-${canale}${corso === "tutti" ? "" : corso === "X" ? "-Fuori-corso" : `-Anno-${corso}`}-${dataOggiRoma(generato)}.pdf`,
+    nomeFile: `NurseFlow-Coppie-Canale-${canale}${corso === "tutti" ? "" : corso === "X" ? "-Fuori-corso" : `-Anno-${corso}`}-${dataOggiRoma(generato)}-ore-${new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit" }).format(generato).replace(":", "-")}.pdf`,
   };
 }
