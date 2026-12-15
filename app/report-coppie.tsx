@@ -41,7 +41,7 @@ export default function ReportCoppie({ dati }: { dati: DatiGestionale }) {
   return <>
     <Button variant="outline" className={pulsanteSecondario} onClick={() => { pulisci(); setAperto(true); }}><FileText size={16} />Report coppie</Button>
     <Dialog open={aperto} onOpenChange={(v) => !busy && setAperto(v)}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl lg:max-w-4xl">
         <DialogHeader><DialogTitle>Report coppie</DialogTitle><DialogDescription>Coppie attive del canale scelto e studenti senza coppia, divisi per anno di corso. Puoi consultarlo qui o scaricarlo in PDF.</DialogDescription></DialogHeader>
         <fieldset disabled={busy} className="flex flex-wrap gap-3">
           <label className="grid gap-1.5 text-sm font-medium">Canale<select className={selettore} value={canale} onChange={(e) => { setCanale(e.target.value as CanaleReport); pulisci(); }}><option value="A">Canale A</option><option value="B">Canale B</option></select></label>
@@ -52,8 +52,8 @@ export default function ReportCoppie({ dati }: { dati: DatiGestionale }) {
           <div className="grid max-h-[45vh] gap-5 overflow-y-auto pr-1">
             {report.anni.map((anno) => <section key={anno.corso}>
               <h3 className="font-semibold">{anno.etichetta}</h3>
-              {!!anno.coppie.length && <><h4 className="mt-2 text-xs font-medium text-muted-foreground">Coppie e gruppi ({anno.coppie.length})</h4><ol className="divide-y divide-riga">{anno.coppie.map((c) => <li key={c.id} className="py-2 text-sm">{c.componenti.map((s) => <Componente key={s.id} studente={s} />)}{c.canaliDiversi && <span className="text-xs text-amber-800">Componenti di canali diversi</span>}</li>)}</ol></>}
-              {!!anno.singoli.length && <><h4 className="mt-2 text-xs font-medium text-muted-foreground">Studenti senza coppia ({anno.singoli.length})</h4><ul className="divide-y divide-riga">{anno.singoli.map((s) => <li key={s.id} className="py-2 text-sm"><Componente studente={s} /></li>)}</ul></>}
+              {!!anno.coppie.length && <><h4 className="mt-2 text-xs font-medium text-muted-foreground">Coppie e gruppi ({anno.coppie.length})</h4><ol className="grid gap-x-6 md:grid-cols-2">{anno.coppie.map((c) => <li key={c.id} className="border-b border-riga py-2 text-sm">{c.componenti.map((s) => <Componente key={s.id} studente={s} />)}{c.canaliDiversi && <span className="text-xs text-amber-800">Componenti di canali diversi</span>}</li>)}</ol></>}
+              {!!anno.singoli.length && <><h4 className="mt-2 text-xs font-medium text-muted-foreground">Studenti senza coppia ({anno.singoli.length})</h4><ul className="grid gap-x-6 md:grid-cols-2">{anno.singoli.map((s) => <li key={s.id} className="border-b border-riga py-2 text-sm"><Componente studente={s} /></li>)}</ul></>}
             </section>)}
             {!report.anni.length && <p className="text-sm text-muted-foreground">Nessuno studente attivo con questi filtri.</p>}
           </div>

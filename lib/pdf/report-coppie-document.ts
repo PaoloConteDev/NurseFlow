@@ -9,25 +9,35 @@ export function definizionePdfReportCoppie(report: ReportCoppie): TDocumentDefin
     { text: `Coppie e gruppi: ${report.coppie} · Studenti senza coppia: ${report.singoli} · Studenti del canale: ${report.studenti}`, fontSize: 9, margin: [0, 0, 0, 5] },
     { text: `Generato il ${report.generatoIl} (Europe/Rome)`, fontSize: 8, color: "#475569", margin: [0, 0, 0, 14] },
   ];
-  const tabella = (intestazione: string, righe: { studenti: StudenteReportCoppie[]; nota?: string }[]): Content => {
-    const body: TableCell[][] = [
-      [{ text: intestazione, colSpan: 3, bold: true, color: "#ffffff", fillColor: "#0f172a", fontSize: 10 }, {}, {}],
-      ["N.", "Studenti", "Matricola"].map((text) => ({ text, bold: true, fillColor: "#e2e8f0", fontSize: 8.5 })),
-      ...righe.map(({ studenti, nota }, i): TableCell[] => [
-        { text: String(i + 1), fontSize: 8.5 },
+  // Due voci affiancate per riga, in ordine da sinistra a destra: le righe non si
+  // spezzano, quindi una coppia resta sempre intera nella stessa pagina.
+  const tabella = (intestazione: string, voci: { studenti: StudenteReportCoppie[]; nota?: string }[]): Content => {
+    const cella = (indice: number): TableCell[] => {
+      const voce = voci[indice];
+      if (!voce) return [{ text: "" }, { text: "" }];
+      return [
+        { text: String(indice + 1), fontSize: 8, color: "#64748b" },
         { stack: [
-          ...studenti.map((s): Content => ({ text: [{ text: s.nominativo, bold: true }, ...(s.differenze.length ? [{ text: ` (${s.differenze.join(", ")})`, color: "#92400e" }] : [])], fontSize: 8.5, lineHeight: 1.25 })),
-          ...(nota ? [{ text: nota, fontSize: 7.5, color: "#92400e" }] : []),
+          ...voce.studenti.map((s): Content => ({ columns: [
+            { width: "*", text: [{ text: s.nominativo, bold: true }, ...(s.differenze.length ? [{ text: ` (${s.differenze.join(", ")})`, color: "#92400e" }] : [])], fontSize: 8.5 },
+            { width: 52, text: s.matricola, fontSize: 8, alignment: "right" },
+          ], columnGap: 6, margin: [0, 0, 0, 2] })),
+          ...(voce.nota ? [{ text: voce.nota, fontSize: 7.5, color: "#92400e" }] : []),
         ] },
-        { stack: studenti.map((s): Content => ({ text: s.matricola, fontSize: 8.5, lineHeight: 1.25 })) },
-      ]),
+      ];
+    };
+    const titoli = ["N.", "Studenti e matricola"].map((text) => ({ text, bold: true, fillColor: "#e2e8f0", fontSize: 8 }));
+    const body: TableCell[][] = [
+      [{ text: intestazione, colSpan: 4, bold: true, color: "#ffffff", fillColor: "#0f172a", fontSize: 10 }, {}, {}, {}],
+      [...titoli, ...titoli.map((c) => ({ ...c }))],
+      ...Array.from({ length: Math.ceil(voci.length / 2) }, (_, riga) => [...cella(riga * 2), ...cella(riga * 2 + 1)]),
     ];
     return {
       margin: [0, 0, 0, 14],
-      table: { headerRows: 2, dontBreakRows: true, keepWithHeaderRows: 1, widths: [21, "*", 90], body },
+      table: { headerRows: 2, dontBreakRows: true, keepWithHeaderRows: 1, widths: [16, "*", 16, "*"], body },
       layout: {
-        hLineWidth: () => 0.5, vLineWidth: () => 0, hLineColor: () => "#e2e8f0",
-        paddingLeft: () => 5, paddingRight: () => 5, paddingTop: () => 6, paddingBottom: () => 6,
+        hLineWidth: () => 0.5, vLineWidth: (colonna) => colonna === 2 ? 0.5 : 0, hLineColor: () => "#e2e8f0", vLineColor: () => "#cbd5e1",
+        paddingLeft: () => 5, paddingRight: () => 5, paddingTop: () => 5, paddingBottom: () => 4,
         fillColor: (riga) => riga > 1 && riga % 2 === 0 ? "#f8fafc" : null,
       },
     };

@@ -52,3 +52,12 @@ test("PDF report coppie: totali, sezioni e coppie miste", () => {
   for (const atteso of ["Canale A", "Alberti Anna", "M-a", "Componenti di canali diversi", "16/12/2026", "Studenti senza coppia: 2"]) assert.ok(testo.includes(atteso), atteso);
   assert.ok(!testo.includes("Greco"));
 });
+
+test("PDF report coppie: due voci per riga, in ordine e senza spezzare le coppie", () => {
+  const tre = ["p", "q", "r"].map((id) => studente(id, id, "3", "A"));
+  const { table } = definizionePdfReportCoppie(creaReportCoppie([], tre, "A", "tutti", data)).content.find((c) => c.table);
+  assert.equal(table.dontBreakRows, true);
+  assert.equal(table.headerRows, 2);
+  assert.ok(table.body.every((riga) => riga.length === 4));
+  assert.deepEqual(table.body.slice(2).map((riga) => [riga[0].text, riga[2].text]), [["1", "2"], ["3", ""]]);
+});
