@@ -6,17 +6,32 @@ export function idsStudentiCoppia(coppia: CoppiaStudenti): string[] {
     .filter((id): id is string => Boolean(id));
 }
 
+const PREFISSO_SINGOLO = "singolo:";
+
+/** Vero per le unità create solo nell'app: il loro id non esiste nel database. */
+export function eUnitaVirtuale(id: string): boolean {
+  return id.startsWith(PREFISSO_SINGOLO);
+}
+
+/** Coppie salvate più un'unità individuale per ogni studente attivo che non è in una coppia attiva. */
+export function unitaTirocinio(coppie: CoppiaStudenti[], studenti: Studente[]): CoppiaStudenti[] {
+  const occupati = new Set(coppie.filter((c) => c.attiva).flatMap(idsStudentiCoppia));
+  return [...coppie, ...studenti.filter((s) => s.ctrl_status === 0 && !occupati.has(s.id)).map((s) => ({
+    id: PREFISSO_SINGOLO + s.id, studente_1_id: s.id, studente_2_id: null, attiva: true, data_creazione: "", data_fine: null,
+  }))];
+}
+
 function normalizzaRicerca(testo: string): string {
   return testo.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’‘]/g, "'").toLowerCase().trim().replace(/\s+/g, " ");
 }
 
-/** Ricerca per nome/cognome di entrambi i componenti, anche nello storico. Con `soloOrfane` restano le unità con un solo studente. */
-export function filtraCoppie(coppie: CoppiaStudenti[], studenti: Studente[], ricerca: string, mostraTerminate = false, soloOrfane = false): CoppiaStudenti[] {
+/** Ricerca per nome/cognome di entrambi i componenti, anche nello storico. Con `soloSingoli` restano le unità con un solo studente. */
+export function filtraCoppie(coppie: CoppiaStudenti[], studenti: Studente[], ricerca: string, mostraTerminate = false, soloSingoli = false): CoppiaStudenti[] {
   const termini = normalizzaRicerca(ricerca).split(" ").filter(Boolean);
   const nomi = new Map(studenti.map((s) => [s.id, normalizzaRicerca(`${s.cognome} ${s.nome}`)]));
   return coppie.filter((c) => {
     if (!c.attiva && !mostraTerminate) return false;
-    if (soloOrfane && idsStudentiCoppia(c).length !== 1) return false;
+    if (soloSingoli && idsStudentiCoppia(c).length !== 1) return false;
     const componenti = idsStudentiCoppia(c)
       .map((id) => nomi.get(id) ?? "");
     return termini.every((termine) => componenti.some((n) => n.includes(termine)));

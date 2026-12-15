@@ -146,10 +146,11 @@ export async function confermaRotazione(periodoId: string, proposte: PropostaAss
     p_periodo_rotazione_id: periodoId,
     p_assegnazioni: proposte.filter((p) => p.reparto_id).map((p) => {
       const coppia = coppie.find((c) => c.id === p.coppia_id);
-      const orfana = coppia && idsStudentiCoppia(coppia).length === 1;
+      // Studenti singoli: assegnazione individuale, mai l'id dell'unità virtuale.
+      const singolo = coppia && idsStudentiCoppia(coppia).length === 1;
       return {
-        coppia_id: orfana ? null : p.coppia_id,
-        studente_id: orfana ? coppia.studente_1_id : null,
+        coppia_id: singolo ? null : p.coppia_id,
+        studente_id: singolo ? coppia.studente_1_id : null,
         reparto_id: p.reparto_id,
         tipo_assegnazione: p.tipo_assegnazione ?? "automatica",
         forzatura_regole: p.forzatura_regole ?? false,

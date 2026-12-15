@@ -13,6 +13,8 @@ import {
   validaAssegnazione,
 } from "../lib/rotazione/motore.ts";
 
+import { eUnitaVirtuale, unitaTirocinio } from "../lib/rotazione/coppie.ts";
+
 const reparto1 = { id: "r1", nome: "Medicina", anno_minimo_accesso: 1, capienza_massima: 2, attivo: true, colore: "#000" };
 const reparto2 = { id: "r2", nome: "Chirurgia", anno_minimo_accesso: 2, capienza_massima: 2, attivo: true, colore: "#000" };
 const reparto3 = { id: "r3", nome: "Intensiva", anno_minimo_accesso: 3, capienza_massima: 2, attivo: true, colore: "#000" };
@@ -149,6 +151,22 @@ test("il motore esclude studenti chiusi e tiene conto dell'occupazione iniziale"
   assert.equal(generaRotazione({ ...s, reparti: [reparto1], storico: [], occupazioneIniziale: new Map([["r1", 1]]) })[0].reparto_id, null);
   s.studenti[0].ctrl_status = 1;
   assert.equal(generaRotazione({ ...s, reparti: [reparto1], storico: [] }).length, 0);
+});
+test("studenti senza coppia: unità individuali assegnate e rivalidate come singoli", () => {
+  const s = scenario();
+  const studenti = [...s.studenti, studente("s3", "1"), { ...studente("s4", "1"), ctrl_status: 1 }];
+  const coppie = unitaTirocinio(s.coppie, studenti);
+  assert.deepEqual(coppie.map((c) => c.id), ["c1", "singolo:s3"]);
+  assert.deepEqual(coppie.map((c) => eUnitaVirtuale(c.id)), [false, true]);
+  assert.deepEqual(unitaTirocinio([{ ...s.coppia, attiva: false }], studenti).map((c) => c.id), ["c1", "singolo:s1", "singolo:s2", "singolo:s3"]);
+
+  const reparto = { ...reparto1, capienza_massima: 3 };
+  const proposte = generaRotazione({ coppie, studenti, reparti: [reparto], storico: [] });
+  assert.equal(proposte.find((p) => p.coppia_id === "singolo:s3").reparto_id, "r1");
+  const dati = { studenti, coppie, reparti: [reparto], periodi: [], assegnazioni: [], reparti_frequentati: [] };
+  const periodo = { id: "p1", data_inizio: "2026-11-01", data_fine: "2026-11-30" };
+  assert.ok(rivalidaProposte(dati, periodo, proposte).every((p) => p.stato === "valida"));
+  assert.ok(rivalidaProposte({ ...dati, reparti: [reparto1] }, periodo, proposte).every((p) => p.avvisi.includes("capienza massima superata")));
 });
 test("creazione coppie: disponibili solo studenti attivi senza coppia, mai chiusi anche se presenti nell'anagrafica", () => {
   const studenti = ["s1", "s2", "s3", "s4", "s5"].map((id) => studente(id, "2"));

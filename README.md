@@ -30,7 +30,7 @@ Verifica dedicata: `node --experimental-strip-types --test tests/didattica.test.
 
 - dashboard con anno accademico calcolato in timezone `Europe/Rome`;
 - anagrafica studenti con anno di immatricolazione, corso automatico, canale A/B e stato `ctrl_status`;
-- gestione delle coppie complete o orfane, ricerca per nome/cognome dei componenti e conservazione dello storico;
+- gestione di coppie, gruppi e studenti singoli, ricerca per nome/cognome dei componenti e conservazione dello storico;
 - reparti con livello minimo e capienza facoltativa in numero di studenti (vuota = senza limite);
 - sezione Planning con assegnazioni individuali filtrabili per reparto, studente/matricola, anno di corso, canale e periodo;
 - generazione greedy delle rotazioni, prima per le coppie con meno alternative;
@@ -55,7 +55,7 @@ npm run dev
 
 Aprire `http://127.0.0.1:5173`. L'interfaccia attiva è `app/gestionale-connesso.tsx`: login Supabase Auth e dati reali delle tabelle italiane. Il vecchio prototipo `app/gestionale-tirocini.tsx` e i dati dimostrativi non vengono caricati dalla pagina.
 
-L'anteprima di una rotazione resta in memoria finché non viene confermata; la conferma chiama una funzione PostgreSQL transazionale. Filtri e ricerca delimitano le coppie considerate: tutti i componenti devono rientrarvi. Gli studenti senza coppia sono segnalati, ma non assegnati automaticamente. Una rotazione confermata non viene sovrascritta dall'interfaccia.
+L'anteprima di una rotazione resta in memoria finché non viene confermata; la conferma chiama una funzione PostgreSQL transazionale. Filtri e ricerca delimitano le coppie considerate: tutti i componenti devono rientrarvi. Anche gli studenti attivi senza coppia vengono assegnati, da soli, come studenti singoli. Una rotazione confermata non viene sovrascritta dall'interfaccia.
 
 Il campo **Anno di immatricolazione** indica quando è iniziato il percorso. Il corso è calcolato automaticamente dalla differenza con l'anno accademico corrente, con cambio il 1° novembre in Europe/Rome: immatricolazione 2025/2026 → primo anno fino al 31 ottobre 2026, secondo nel 2026/2027, terzo nel 2027/2028, poi X. Il corso non è più selezionabile manualmente e non esiste più la procedura di avanzamento: l'immatricolazione non viene mai spostata dall'avanzamento del calendario. I filtri iniziali includono tutte le coorti attive, non soltanto i nuovi iscritti.
 
@@ -77,7 +77,7 @@ Il motore bilancia le destinazioni senza trattare i reparti illimitati come semp
 
 La sezione **Planning** legge soltanto assegnazioni confermate e mostra ogni componente di una coppia in una riga distinta, conservando anche coppie terminate, reparti disattivati e studenti chiusi nello storico. La vista iniziale è **In corso oggi**, determinata dalle date inclusive del periodo in Europe/Rome, non dal suo stato manuale. Il filtro Periodo permette di vedere anche assegnazioni passate e future. Anno di corso e canale sono quelli dell'anagrafica attuale, anche nello storico. Non è un registro della frequenza effettiva: bozze, anteprime e studenti senza assegnazione non compaiono.
 
-### Coppie orfane
+### Studenti singoli (coppie orfane nel database)
 
 Per consentire un solo componente in una coppia, eseguire una volta `supabase/07_coppie_orfane.sql` nel SQL Editor. Una coppia orfana partecipa normalmente alla generazione delle rotazioni, ma occupa un solo posto. Alla conferma viene salvata come assegnazione individuale dello studente, così lo storico personale rimane valido anche dopo un futuro abbinamento con un altro orfano. La procedura per unire due coppie orfane non è ancora disponibile.
 
