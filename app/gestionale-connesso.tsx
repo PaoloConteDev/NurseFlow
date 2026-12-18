@@ -12,6 +12,7 @@ import { aggiornaCorsiStudenti, calcolaAnnoCorsoDaImmatricolazione, calcolaAnnoA
 import { BadgeCanale, Barra, Intestazione, Pannello, pulsante, pulsanteSecondario } from "./interfaccia";
 import PresenzeStudenti from "./presenze-studenti";
 import ReportCoppie from "./report-coppie";
+import StampaElencoReparti from "./stampa-elenco-reparti";
 import StampaRiassuntoStudenti from "./stampa-riassunto-studenti";
 import Utenze from "./utenze";
 import Corsi from "./corsi";
@@ -361,6 +362,7 @@ function Gestionale({ sessione }: { sessione: Session }) {
         {sezione === "reparti" && amministratore && <>
           <Intestazione titolo="Reparti" sottotitolo={<span role="status">{repartiVisibili.length} reparti trovati</span>}>
             <Input type="search" className="h-11 w-full rounded-lg bg-white shadow-none sm:w-64" placeholder="Cerca per nome del reparto" aria-label="Cerca reparti per nome" value={ricercaReparti} onChange={(e) => setRicercaReparti(e.target.value)} />
+            <StampaElencoReparti reparti={dati.reparti} />
             {puoScrivere && <Button className={pulsante} disabled={busy} onClick={() => setFormReparto({ nome: "", anno_minimo_accesso: 1, capienza_massima: null, attivo: true, descrizione: "" })}><Plus size={16} />Nuovo reparto</Button>}
           </Intestazione>
           <div className="mb-5 flex flex-wrap items-center gap-4">
